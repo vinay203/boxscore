@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   deriveForInnings,
+  getCurrentOverBouncers,
   validateBallInput,
   formatScore,
   getInningsSummary,
@@ -59,6 +60,8 @@ interface SetupDraft {
   jokerName: string
   jokerCanBat: boolean
   jokerCanBowl: boolean
+  bouncersPerOver: number
+  bouncerOverLimitIsNoBall: boolean
 }
 
 type DeliveryInput = BallInput
@@ -68,11 +71,13 @@ type NewBallEvent = Omit<BallEvent, 'id' | 'type'>
 interface EventActionResult {
   ok: boolean
   error?: string
+  notice?: string
 }
 
 function sparseBallInput(ball: Omit<BallEvent, 'type'>): BallInput {
   return {
     delivery: ball.delivery,
+    ...(ball.bouncer ? { bouncer: true } : {}),
     ...(ball.batRuns !== 0 ? { batRuns: ball.batRuns } : {}),
     ...(ball.byeRuns !== 0 ? { byeRuns: ball.byeRuns } : {}),
     ...(ball.legByeRuns !== 0 ? { legByeRuns: ball.legByeRuns } : {}),
@@ -123,11 +128,12 @@ interface AppStore extends MatchState {
   recordExtra: (type: ExtraType, runs?: number) => void
   recordDelivery: (input: {
     delivery: DeliveryKind
+    bouncer?: boolean
     batRuns?: number
     byeRuns?: number
     legByeRuns?: number
     wideExtraRuns?: number
-  }) => void
+  }) => EventActionResult
   recordWicket: (
     wicketType: WicketType,
     outBatsmanId: string,
@@ -139,8 +145,9 @@ interface AppStore extends MatchState {
       byeRuns?: number
       legByeRuns?: number
       wideExtraRuns?: number
+      bouncer?: boolean
     },
-  ) => EventActionResult | void
+  ) => EventActionResult
   selectBowler: (bowlerId: string) => void
   cancelBowlerSelection: () => void
   selectOpeningBatsmen: (strikerId: string, nonStrikerId: string) => EventActionResult
@@ -168,6 +175,7 @@ interface AppStore extends MatchState {
   removePlayer: (teamId: string, playerId: string) => EventActionResult
   updateMatchSettings: (settings: { overs?: number; wicketLimit?: number }) => EventActionResult
   updateJokerSettings: (settings: { canBat?: boolean; canBowl?: boolean }) => EventActionResult
+  updateMatchRules: (settings: { bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean }) => EventActionResult
   setJoker: (name: string, canBat: boolean, canBowl: boolean) => EventActionResult
   removeJoker: () => EventActionResult
 }
@@ -188,6 +196,8 @@ const defaultDraft = (): SetupDraft => ({
   jokerName: '',
   jokerCanBat: true,
   jokerCanBowl: true,
+  bouncersPerOver: 2,
+  bouncerOverLimitIsNoBall: false,
 })
 
 function createTeam(name: string, playerNames: string[]): Team {
@@ -791,6 +801,11 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       team2,
       tossWinnerId,
       battingFirstId,
+      rules: {
+        bouncersPerOver: setupDraft.bouncersPerOver,
+        bouncerOverLimitIsNoBall: setupDraft.bouncerOverLimitIsNoBall,
+        maxOversPerBowler: 0,
+      },
       ...(joker ? { joker } : {}),
     }
 
@@ -830,7 +845,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   recordDelivery: (input) => {
     const state = get()
     const { match, innings, currentInningsIndex } = state
-    if (!match || state.matchStatus !== 'live') return
+    if (!match || state.matchStatus !== 'live') return { ok: false, error: 'No live match' }
 
     const current = innings[currentInningsIndex]
     if (
@@ -838,22 +853,39 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       current.pendingBatsmanSelection ||
       !current.currentBowlerId
     )
-      return
-    if (current.status === 'complete') return
+      return { ok: false, error: 'Select a bowler and batter first' }
+    if (current.status === 'complete') return { ok: false, error: 'Innings is complete' }
+
+    const limit = match.rules?.bouncersPerOver ?? 2
+    if (input.delivery === 'wide' && input.bouncer) return { ok: false, error: 'A wide cannot be a bouncer' }
+    const bouncer = !!input.bouncer && limit > 0
+    const overLimit = bouncer && getCurrentOverBouncers(match, innings, currentInningsIndex).limitReached
+    let delivery = input.delivery
+    let notice: string | undefined
+    if (overLimit) {
+      if (match.rules?.bouncerOverLimitIsNoBall && delivery === 'legal') {
+        delivery = 'noBall'
+        notice = 'Bouncer limit reached - recorded as a no-ball'
+      } else {
+        notice = `Bouncer limit (${limit}) exceeded this over`
+      }
+    }
+    const deliveryInput: DeliveryInput = { ...input, delivery, bouncer }
 
     const before = deriveForInnings(match, innings, currentInningsIndex)
-    const validationError = validateBallInput(input, {
+    const validationError = validateBallInput(deliveryInput, {
       strikerId: before.strikerId,
       nonStrikerId: before.nonStrikerId,
       isFreeHit: before.isFreeHitNext,
     })
-    if (validationError) return
+    if (validationError) return { ok: false, error: validationError }
 
     const ballEvent: InningsEvent = {
       id: generateId(),
       type: 'ball',
       bowlerId: current.currentBowlerId,
-      delivery: input.delivery,
+      delivery: deliveryInput.delivery,
+      ...(bouncer ? { bouncer: true } : {}),
       batRuns: input.batRuns ?? 0,
       byeRuns: input.byeRuns ?? 0,
       legByeRuns: input.legByeRuns ?? 0,
@@ -893,12 +925,13 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     if (matchStatus === 'complete') {
       get().finishMatch()
     }
+    return { ok: true, ...(notice ? { notice } : {}) }
   },
 
   recordWicket: (wicketType, outBatsmanId, newBatsmanId, opts = {}) => {
     const state = get()
     const { match, innings, currentInningsIndex } = state
-    if (!match || state.matchStatus !== 'live') return
+    if (!match || state.matchStatus !== 'live') return { ok: false, error: 'No live match' }
     if (newBatsmanId && newBatsmanId === match.joker?.playerId && !match.joker.canBat) {
       return { ok: false, error: 'Joker is not allowed to bat' }
     }
@@ -909,15 +942,28 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       current.pendingBatsmanSelection ||
       !current.currentBowlerId
     )
-      return
-    if (current.status === 'complete') return
+      return { ok: false, error: 'Select a bowler and batter first' }
+    if (current.status === 'complete') return { ok: false, error: 'Innings is complete' }
+
+    const limit = match.rules?.bouncersPerOver ?? 2
+    if ((opts.delivery ?? 'legal') === 'wide' && opts.bouncer) return { ok: false, error: 'A wide cannot be a bouncer' }
+    const bouncer = !!opts.bouncer && limit > 0
+    const overLimit = bouncer && getCurrentOverBouncers(match, innings, currentInningsIndex).limitReached
+    let notice: string | undefined
 
     const deliveryInput: DeliveryInput = {
       delivery: opts.delivery ?? 'legal',
+      bouncer,
       ...(opts.batRuns !== undefined ? { batRuns: opts.batRuns } : {}),
       ...(opts.byeRuns !== undefined ? { byeRuns: opts.byeRuns } : {}),
       ...(opts.legByeRuns !== undefined ? { legByeRuns: opts.legByeRuns } : {}),
       ...(opts.wideExtraRuns !== undefined ? { wideExtraRuns: opts.wideExtraRuns } : {}),
+    }
+    if (overLimit) {
+      if (match.rules?.bouncerOverLimitIsNoBall && deliveryInput.delivery === 'legal') {
+        deliveryInput.delivery = 'noBall'
+        notice = 'Bouncer limit reached - recorded as a no-ball'
+      } else notice = `Bouncer limit (${limit}) exceeded this over`
     }
     const currentDerived = deriveForInnings(match, innings, currentInningsIndex)
     const wicket = {
@@ -931,13 +977,14 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       nonStrikerId: currentDerived.nonStrikerId,
       isFreeHit: currentDerived.isFreeHitNext,
     })
-    if (validationError) return
+    if (validationError) return { ok: false, error: validationError }
 
     const ballEvent: InningsEvent = {
       id: generateId(),
       type: 'ball',
       bowlerId: current.currentBowlerId,
       delivery: deliveryInput.delivery,
+      ...(bouncer ? { bouncer: true } : {}),
       batRuns: deliveryInput.batRuns ?? 0,
       byeRuns: deliveryInput.byeRuns ?? 0,
       legByeRuns: deliveryInput.legByeRuns ?? 0,
@@ -978,6 +1025,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     if (matchStatus === 'complete') {
       get().finishMatch()
     }
+    return { ok: true, ...(notice ? { notice } : {}) }
   },
 
   selectBowler: (bowlerId) => {
@@ -1365,6 +1413,28 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     persist(nextState)
     set({ ...nextState, redoStack: [] })
     if (state.matchStatus === 'live' && nextState.matchStatus === 'complete') get().finishMatch()
+    return { ok: true }
+  },
+
+  updateMatchRules: (settings) => {
+    const state = get()
+    if (!state.match) return { ok: false, error: 'No active match' }
+    if (settings.bouncersPerOver !== undefined &&
+      (!Number.isInteger(settings.bouncersPerOver) || settings.bouncersPerOver < 0 || settings.bouncersPerOver > 6)) {
+      return { ok: false, error: 'Bouncers per over must be an integer from 0 to 6' }
+    }
+    const candidate: Match = {
+      ...state.match,
+      rules: {
+        ...state.match.rules,
+        bouncersPerOver: settings.bouncersPerOver ?? state.match.rules?.bouncersPerOver ?? 2,
+        bouncerOverLimitIsNoBall: settings.bouncerOverLimitIsNoBall ?? state.match.rules?.bouncerOverLimitIsNoBall ?? false,
+        maxOversPerBowler: state.match.rules?.maxOversPerBowler ?? 0,
+      },
+    }
+    const nextState = syncChangedMatch(candidate, state.innings, state.currentInningsIndex, state.matchStatus)
+    persist(nextState)
+    set({ ...nextState, redoStack: [] })
     return { ok: true }
   },
 

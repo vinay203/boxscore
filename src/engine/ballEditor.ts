@@ -36,6 +36,7 @@ const NO_RUN_WICKETS: WicketKind[] = ['bowled', 'caught', 'lbw', 'stumped', 'hit
 export function buildBallFromEditor(state: BallEditorState & { id: string }): { ball: BuiltEditorBall & { id: string } } | { error: string }
 export function buildBallFromEditor(state: BallEditorState): { ball: BuiltEditorBall } | { error: string }
 export function buildBallFromEditor(state: BallEditorState): { ball: BuiltEditorBall } | { error: string } {
+  if (state.choice === 'wide' && state.bouncer) return { error: 'A wide cannot be a bouncer' }
   const isBye = ['bye', 'legBye', 'noBallBye', 'noBallLegBye'].includes(state.choice)
   if (isBye && state.runs < 1) return { error: 'Byes need at least 1 run' }
 

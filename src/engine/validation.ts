@@ -3,6 +3,7 @@ import type { DeliveryKind, InningsContext, InningsEvent, Wicket, WicketKind } f
 
 export interface BallInput {
   delivery: DeliveryKind
+  bouncer?: boolean
   batRuns?: number
   byeRuns?: number
   legByeRuns?: number

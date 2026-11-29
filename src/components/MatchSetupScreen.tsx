@@ -190,6 +190,11 @@ export function MatchSetupScreen() {
             <Stepper label="Wickets per innings" value={setupDraft.wicketLimit} onChange={(v) => updateSetupDraft({ wicketLimit: v })} min={1} max={10} />
             <Stepper label="Players per team" value={setupDraft.playersPerTeam} onChange={handlePlayersChange} min={3} max={11} />
           </div>
+          <Card className="mt-4">
+            <h3 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Bouncers</h3>
+            <Stepper label="Bouncers per over" value={setupDraft.bouncersPerOver} onChange={(v) => updateSetupDraft({ bouncersPerOver: v })} min={0} max={6} step={1} />
+            <button type="button" onClick={() => updateSetupDraft({ bouncerOverLimitIsNoBall: !setupDraft.bouncerOverLimitIsNoBall })} className={`toss-btn mt-2 ${setupDraft.bouncerOverLimitIsNoBall ? 'selected-fill' : ''}`}>Extra bouncer is a no-ball</button>
+          </Card>
           <Button fullWidth className="mt-6 flex items-center justify-center gap-2" disabled={!canProceedStep1} onClick={() => setSetupStep(2)}>
             Next <ArrowRight size={18} />
           </Button>

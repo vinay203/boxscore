@@ -78,6 +78,13 @@ export interface Match {
   tossWinnerId: string
   battingFirstId: string
   joker?: { playerId: string; canBat: boolean; canBowl: boolean }
+  rules?: MatchExtraRules
+}
+
+export interface MatchExtraRules {
+  bouncersPerOver?: number
+  bouncerOverLimitIsNoBall?: boolean
+  maxOversPerBowler?: number
 }
 
 export interface MatchState {

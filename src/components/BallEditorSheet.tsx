@@ -11,6 +11,7 @@ interface Props {
   open: boolean
   title: string
   initial: EditableBall
+  bouncersPerOver: number
   bowlingTeam: Team
   battingTeam: Team
   strikerId: string | null
@@ -35,6 +36,7 @@ export function BallEditorSheet(props: Props) {
   const [outId, setOutId] = useState('')
   const [fielderId, setFielderId] = useState<string | null>(null)
   const [newBatterId, setNewBatterId] = useState<string | null>(null)
+  const [bouncer, setBouncer] = useState(props.initial.bouncer ?? false)
   const [error, setError] = useState('')
 
   // Initialize form values when an editor is mounted for a particular ball.
@@ -61,7 +63,7 @@ export function BallEditorSheet(props: Props) {
       choice: selectedChoice,
       runs: selectedRuns,
       bowlerId: selectedBowler,
-      bouncer: props.initial.bouncer,
+      bouncer,
       ...(props.initial.id ? { id: props.initial.id } : {}),
       ...(currentKind ? { wicket: {
         kind: currentKind,
@@ -83,9 +85,10 @@ export function BallEditorSheet(props: Props) {
       <div>
         <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Delivery</p>
         <div className="grid grid-cols-2 gap-2">
-          {choices.map(({ value, label }) => <button key={value} type="button" onClick={() => { setChoice(value); setRuns(null); setError('') }} className={`toss-btn ${selectedChoice === value ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{label}</button>)}
+          {choices.map(({ value, label }) => <button key={value} type="button" onClick={() => { setChoice(value); setRuns(null); if (value === 'wide') setBouncer(false); setError('') }} className={`toss-btn ${selectedChoice === value ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{label}</button>)}
         </div>
       </div>
+      {(props.bouncersPerOver > 0 || props.initial.bouncer) && <button type="button" disabled={selectedChoice === 'wide'} onClick={() => setBouncer((value) => !value)} className={`toss-btn ${bouncer ? 'selected-fill' : ''} ${selectedChoice === 'wide' ? 'disabled' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>Bouncer</button>}
       <div>
         <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Runs</p>
         <div className="grid grid-cols-4 gap-2">

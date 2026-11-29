@@ -37,6 +37,7 @@ export interface BowlingSummaryRow {
   economy: number
   wides: number
   noBalls: number
+  bouncers: number
 }
 
 export interface InningsSummary {
@@ -124,6 +125,7 @@ export function getInningsSummary(
       economy: stats.economy,
       wides: stats.wides,
       noBalls: stats.noBalls,
+      bouncers: stats.bouncers,
     }
   })
 

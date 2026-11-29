@@ -53,8 +53,9 @@ overs, wicketsPerInnings, playersPerTeam, freeHitAfterNoBall, freeHitAfterWide (
 [x] 6b setup: pick saved players, saved teams (one tap), captain, save team, duplicate-name block, add players from past matches
 [x] 6c backup of teams + import re-linking of players + Teams list on the Players screen
 [x] 7a joker: setup, can-bat/can-bowl rules, engine checks, pickers, labels
-[ ] 7b joker mid-match: change rules, add or remove a joker after the start
-[ ] 8  Bouncer counter per bowler per over + max overs per bowler
+[x] 7b joker mid-match: change rules, add or remove a joker after the start
+[ ] 8a bouncer toggle, per-over counter, optional no-ball for the extra bouncer, rule settings
+[ ] 8b max overs per bowler
 [ ] 9  Orange Cap / Purple Cap per Saturday and all-time, career stats, leaderboards
 [ ] 10 Rule presets (standard / gully / custom), Super Over, last-man-stands, retired-hurt return,
        edge case: wickets limit equal to team size

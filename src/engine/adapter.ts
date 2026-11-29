@@ -22,7 +22,26 @@ export function rulesFromMatch(match: Match): MatchRules {
     jokerId: match.joker?.playerId,
     jokerCanBat: match.joker?.canBat ?? defaultRules.jokerCanBat,
     jokerCanBowl: match.joker?.canBowl ?? defaultRules.jokerCanBowl,
+    bouncersPerOver: match.rules?.bouncersPerOver ?? defaultRules.bouncersPerOver,
+    bouncerOverLimitIsNoBall: match.rules?.bouncerOverLimitIsNoBall ?? defaultRules.bouncerOverLimitIsNoBall,
+    maxOversPerBowler: match.rules?.maxOversPerBowler ?? defaultRules.maxOversPerBowler,
   }
+}
+
+export function getCurrentOverBouncers(
+  match: Match,
+  allInnings: Innings[],
+  inningsIndex: number,
+): { count: number; limit: number; limitReached: boolean } {
+  const derived = deriveForInnings(match, allInnings, inningsIndex)
+  const inn = allInnings[inningsIndex]
+  const bowlerId = inn?.currentBowlerId || derived.balls.at(-1)?.bowlerId
+  const overIndex = Math.floor(derived.score.legalBalls / 6)
+  const count = bowlerId
+    ? derived.balls.filter((ball) => ball.over === overIndex && ball.bowlerId === bowlerId && ball.bouncer).length
+    : 0
+  const limit = rulesFromMatch(match).bouncersPerOver
+  return { count, limit, limitReached: limit > 0 && count >= limit }
 }
 
 export function getBowlerChoices(match: Match, inningsIndex: number): Player[] {

@@ -20,6 +20,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const removePlayer = useMatchStore((state) => state.removePlayer)
   const updateMatchSettings = useMatchStore((state) => state.updateMatchSettings)
   const updateJokerSettings = useMatchStore((state) => state.updateJokerSettings)
+  const updateMatchRules = useMatchStore((state) => state.updateMatchRules)
   const addJoker = useMatchStore((state) => state.setJoker)
   const removeJoker = useMatchStore((state) => state.removeJoker)
   const playerPool = useMatchStore((state) => state.playerPool)
@@ -29,6 +30,8 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const [team2Players, setTeam2Players] = useState(match.team2.players.map((player) => player.name))
   const [overs, setOvers] = useState(match.overs)
   const [wicketLimit, setWicketLimit] = useState(match.wicketLimit)
+  const [bouncersPerOver, setBouncersPerOver] = useState(match.rules?.bouncersPerOver ?? 2)
+  const [bouncerOverLimitIsNoBall, setBouncerOverLimitIsNoBall] = useState(match.rules?.bouncerOverLimitIsNoBall ?? false)
   const [jokerName, setJokerName] = useState('')
   const [jokerCanBat, setJokerCanBat] = useState(match.joker?.canBat ?? true)
   const [jokerCanBowl, setJokerCanBowl] = useState(match.joker?.canBowl ?? true)
@@ -46,6 +49,8 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
     setTeam2Players(updated.team2.players.map((player) => player.name))
     setOvers(updated.overs)
     setWicketLimit(updated.wicketLimit)
+    setBouncersPerOver(updated.rules?.bouncersPerOver ?? 2)
+    setBouncerOverLimitIsNoBall(updated.rules?.bouncerOverLimitIsNoBall ?? false)
     setJokerName(updated.joker?.playerId
       ? updated.team1.players.find((player) => player.id === updated.joker?.playerId)?.name ?? ''
       : '')
@@ -92,6 +97,11 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
         setError(jokerResult.error ?? 'Could not update joker settings')
         return
       }
+    }
+    const rulesResult = updateMatchRules({ bouncersPerOver, bouncerOverLimitIsNoBall })
+    if (!rulesResult.ok) {
+      setError(rulesResult.error ?? 'Could not update bouncer settings')
+      return
     }
     setError('')
     onClose()
@@ -152,6 +162,11 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
         <Stepper label="Total overs" value={overs} onChange={setOvers} min={1} max={20} step={1} />
         <Stepper label="Wickets per innings" value={wicketLimit} onChange={setWicketLimit} min={1} max={10} />
       </div>
+      <section>
+        <h4 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Bouncers</h4>
+        <Stepper label="Bouncers per over" value={bouncersPerOver} onChange={setBouncersPerOver} min={0} max={6} step={1} />
+        <button type="button" onClick={() => setBouncerOverLimitIsNoBall((value) => !value)} className={`toss-btn mt-2 ${bouncerOverLimitIsNoBall ? 'selected-fill' : ''}`}>Extra bouncer is a no-ball</button>
+      </section>
       {renderTeam(match.team1, 'Team 1', team1Name, setTeam1Name, team1Players, 1, addTeam1Name, setAddTeam1Name)}
       {renderTeam(match.team2, 'Team 2', team2Name, setTeam2Name, team2Players, 2, addTeam2Name, setAddTeam2Name)}
       <section className="space-y-3">

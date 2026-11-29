@@ -135,7 +135,7 @@ export function ScorecardScreen({
               <tbody>
                 {summary.bowling.map((bowler) => (
                   <tr key={bowler.id} style={{ borderTop: '1px solid #F0F0F0' }}>
-                    <td className="px-3 py-2 font-medium">{bowler.name}{bowler.isCaptain ? ' (c)' : ''}{bowler.isJoker ? ' (J)' : ''}</td>
+                    <td className="px-3 py-2 font-medium">{bowler.name}{bowler.isCaptain ? ' (c)' : ''}{bowler.isJoker ? ' (J)' : ''}{bowler.bouncers > 0 && <span className="text-gray-400 font-normal"> - {bowler.bouncers} {bowler.bouncers === 1 ? 'bouncer' : 'bouncers'}</span>}</td>
                     <td className="text-center px-2 py-2">{bowler.oversDisplay}</td>
                     <td className="text-center px-2 py-2">{bowler.maidens}</td>
                     <td className="text-center px-2 py-2">{bowler.runs}</td>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import toast from 'react-hot-toast'
 import {
   BarChart3,
   Undo2,
@@ -27,6 +28,8 @@ import {
   getLastBowlerId,
   getRequiredInfo,
   getBowlerChoices,
+  getCurrentOverBouncers,
+  rulesFromMatch,
   type DerivedBall,
 } from '../engine'
 import type { ExtraType, Player, WicketType } from '../types'
@@ -54,22 +57,23 @@ function getBallDotText(ball: DerivedBall): string {
 
 function BallDot({ ball }: { ball: DerivedBall }) {
   const ring = ball.isFreeHit ? ' free-hit' : ''
+  const bouncerMark = ball.bouncer ? <sup style={{ fontSize: '8px', verticalAlign: 'super', lineHeight: 0 }}>b</sup> : null
   if (ball.delivery === 'wide') {
     const label = getBallDotText(ball)
-    return <span className={`ball-dot ${ball.wicket ? 'wicket' : 'wide'}${ring} ${label.length > 2 ? 'ball-dot--long' : ''}`}>{label}</span>
+    return <span className={`ball-dot ${ball.wicket ? 'wicket' : 'wide'}${ring} ${label.length > 2 ? 'ball-dot--long' : ''}`}>{label}{bouncerMark}</span>
   }
   if (ball.delivery === 'noBall') {
     const label = getBallDotText(ball)
-    return <span className={`ball-dot ${ball.wicket ? 'wicket' : 'noball'}${ring} ${label.length > 2 ? 'ball-dot--long' : ''}`}>{label}</span>
+    return <span className={`ball-dot ${ball.wicket ? 'wicket' : 'noball'}${ring} ${label.length > 2 ? 'ball-dot--long' : ''}`}>{label}{bouncerMark}</span>
   }
   const runs = ball.batRuns + ball.byeRuns + ball.legByeRuns
-  if (ball.wicket) return <span className={`ball-dot wicket${ring} ${runs > 0 ? 'ball-dot--long' : ''}`}>{getBallDotText(ball)}</span>
-  if (runs === 0) return <span className={`ball-dot dot${ring}`}>·</span>
+  if (ball.wicket) return <span className={`ball-dot wicket${ring} ${runs > 0 ? 'ball-dot--long' : ''}`}>{getBallDotText(ball)}{bouncerMark}</span>
+  if (runs === 0) return <span className={`ball-dot dot${ring}`}>·{bouncerMark}</span>
   return (
     <span
       className={`ball-dot ${runs === 4 ? 'four' : runs === 6 ? 'six' : 'runs'}${ring}`}
     >
-      {ball.byeRuns > 0 || ball.legByeRuns > 0 ? `B${runs}` : runs}
+      {ball.byeRuns > 0 || ball.legByeRuns > 0 ? `B${runs}` : runs}{bouncerMark}
     </span>
   )
 }
@@ -220,6 +224,7 @@ export function LiveScorerScreen() {
   const [completedRuns, setCompletedRuns] = useState(0)
   const [selectedDelivery, setSelectedDelivery] = useState<'wide' | 'noBall' | null>(null)
   const [selectedBye, setSelectedBye] = useState<'bye' | 'legBye' | null>(null)
+  const [bouncerSelected, setBouncerSelected] = useState(false)
   const [confirmEndInnings, setConfirmEndInnings] = useState(false)
 
   // Switch / Retire batsman modal state
@@ -289,6 +294,7 @@ export function LiveScorerScreen() {
     current?.currentBowlerId && derived
       ? derived.bowling[current.currentBowlerId]
       : null
+  const bouncerCount = getCurrentOverBouncers(match, innings, currentInningsIndex)
 
   const remainingBatsmen = summary ? summary.remainingBatsmen : []
   const openingBatterChoices = battingTeam.players.filter((player) =>
@@ -334,21 +340,26 @@ export function LiveScorerScreen() {
       return
     }
     vibrate()
+    let result
     if (!selectedDelivery && !selectedBye) {
-      recordDelivery({ delivery: 'legal', batRuns: runs })
+      result = recordDelivery({ delivery: 'legal', batRuns: runs, bouncer: bouncerSelected })
     } else if (selectedDelivery === 'wide') {
-      recordDelivery({ delivery: 'wide', wideExtraRuns: runs })
+      result = recordDelivery({ delivery: 'wide', wideExtraRuns: runs, bouncer: bouncerSelected })
     } else if (selectedDelivery === 'noBall' && selectedBye) {
-      recordDelivery({ delivery: 'noBall', [selectedBye === 'bye' ? 'byeRuns' : 'legByeRuns']: runs })
+      result = recordDelivery({ delivery: 'noBall', [selectedBye === 'bye' ? 'byeRuns' : 'legByeRuns']: runs, bouncer: bouncerSelected })
     } else if (selectedDelivery === 'noBall') {
-      recordDelivery({ delivery: 'noBall', batRuns: runs })
+      result = recordDelivery({ delivery: 'noBall', batRuns: runs, bouncer: bouncerSelected })
     } else if (selectedBye === 'bye') {
-      recordDelivery({ delivery: 'legal', byeRuns: runs })
+      result = recordDelivery({ delivery: 'legal', byeRuns: runs, bouncer: bouncerSelected })
     } else if (selectedBye === 'legBye') {
-      recordDelivery({ delivery: 'legal', legByeRuns: runs })
+      result = recordDelivery({ delivery: 'legal', legByeRuns: runs, bouncer: bouncerSelected })
     }
-    setSelectedDelivery(null)
-    setSelectedBye(null)
+    if (result?.ok) {
+      if (result.notice) toast(result.notice)
+      setSelectedDelivery(null)
+      setSelectedBye(null)
+      setBouncerSelected(false)
+    } else if (result?.error) toast.error(result.error)
   }
 
   const handleExtra = (type: ExtraType) => {
@@ -360,6 +371,7 @@ export function LiveScorerScreen() {
     if (type === 'wide') {
       setSelectedDelivery((selected) => selected === 'wide' ? null : 'wide')
       setSelectedBye(null)
+      setBouncerSelected(false)
     } else if (type === 'noBall') {
       setSelectedDelivery((selected) => selected === 'noBall' ? null : 'noBall')
     } else {
@@ -371,8 +383,9 @@ export function LiveScorerScreen() {
   const clearModifier = () => {
     setSelectedDelivery(null)
     setSelectedBye(null)
+    setBouncerSelected(false)
   }
-  const selectedModifier = selectedDelivery || selectedBye
+  const selectedModifier = selectedDelivery || selectedBye || bouncerSelected
   const enabledRuns = selectedBye ? [1, 2, 3, 4] : selectedDelivery === 'wide' ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 6]
   const modifierCaption = selectedDelivery === 'wide'
     ? 'Wide + extra runs'
@@ -380,7 +393,8 @@ export function LiveScorerScreen() {
       ? `No Ball + ${selectedBye === 'bye' ? 'Byes' : 'Leg Byes'}`
       : selectedDelivery === 'noBall'
         ? 'No Ball + runs off the bat'
-        : selectedBye === 'bye' ? 'Bye' : selectedBye === 'legBye' ? 'Leg Bye' : ''
+      : selectedBye === 'bye' ? 'Bye' : selectedBye === 'legBye' ? 'Leg Bye' : ''
+  const fullModifierCaption = `${modifierCaption}${bouncerSelected ? `${modifierCaption ? ' + ' : ''}Bouncer` : ''}`
   const pendingDelivery = selectedDelivery ?? 'legal'
   const allowedPendingWickets = allowedWicketKinds(pendingDelivery, !!derived?.isFreeHitNext, !!selectedBye)
   const effectiveWicketType = allowedPendingWickets.includes(wicketType) ? wicketType : allowedPendingWickets[0]
@@ -393,6 +407,7 @@ export function LiveScorerScreen() {
       : selectedDelivery === 'noBall'
         ? 'on a No Ball'
         : selectedBye === 'bye' ? 'on a Bye' : selectedBye === 'legBye' ? 'on a Leg Bye' : ''
+  const fullWicketModifierCaption = `${wicketModifierCaption}${bouncerSelected ? `${wicketModifierCaption ? ' + ' : ''}Bouncer` : ''}`
 
   const openWicket = () => {
     if (!current?.currentBowlerId || current?.pendingBowlerSelection || current?.pendingBatsmanSelection) {
@@ -420,13 +435,17 @@ export function LiveScorerScreen() {
           ? { legByeRuns: wicketRuns }
           : { batRuns: wicketRuns }
     vibrate()
-    recordWicket(effectiveWicketType, outBatsmanId || strikerId, actualNew, {
+    const result = recordWicket(effectiveWicketType, outBatsmanId || strikerId, actualNew, {
       delivery: pendingDelivery,
+      bouncer: bouncerSelected,
       ...runOpts,
       ...(['caught', 'stumped', 'runOut'].includes(effectiveWicketType) && fielderId ? { fielderId } : {}),
     })
-    clearModifier()
-    setWicketOpen(false)
+    if (result.ok) {
+      if (result.notice) toast(result.notice)
+      clearModifier()
+      setWicketOpen(false)
+    } else if (result.error) toast.error(result.error)
   }
 
   const openRetireModal = (isStriker: boolean) => {
@@ -578,7 +597,8 @@ export function LiveScorerScreen() {
           </div>
           <div className="stats-row grid-cols-6 px-3">
             <span className="col-span-2 truncate font-medium">
-              {current.currentBowlerId ? getPlayerName(match, current.bowlingTeamId, current.currentBowlerId) : '—'}
+              <span>{current.currentBowlerId ? getPlayerName(match, current.bowlingTeamId, current.currentBowlerId) : '—'}</span>
+              {bouncerCount.limit > 0 && <span className="block text-xs" style={{ color: bouncerCount.limitReached ? '#555' : '#999' }}>Bouncers this over: {bouncerCount.count}/{bouncerCount.limit}{bouncerCount.limitReached ? ' (limit reached)' : ''}</span>}
             </span>
             <span className="text-center">{bowlerStats?.oversDisplay ?? '0.0'}</span>
             <span className="text-center">{bowlerStats?.runs ?? 0}</span>
@@ -593,7 +613,7 @@ export function LiveScorerScreen() {
         <div className="space-y-3">
           {selectedModifier && (
             <p className="text-center text-xs" style={{ color: '#777' }}>
-              {modifierCaption} · Tap the runs to confirm
+              {fullModifierCaption} · Tap the runs to confirm
             </p>
           )}
           <div className="run-buttons">
@@ -608,6 +628,7 @@ export function LiveScorerScreen() {
                 {type === 'wide' ? 'Wide' : type === 'noBall' ? 'No Ball' : type === 'bye' ? 'Bye' : 'Leg Bye'}
               </button>
             ))}
+            {rulesFromMatch(match).bouncersPerOver > 0 && <button type="button" disabled={selectedDelivery === 'wide'} aria-pressed={bouncerSelected} onClick={() => setBouncerSelected((selected) => !selected)} className={`extra-button btn-press ${bouncerSelected ? 'selected' : ''}`}>Bouncer</button>}
           </div>
 
           {/* WICKET BUTTON - Prominent & Un-cut */}
@@ -746,7 +767,7 @@ export function LiveScorerScreen() {
                       <div className="flex items-start gap-2 text-xs">
                         <span className="font-semibold text-gray-900">{ball.over + 1}.{ball.ballInOver}</span>
                         <span className="min-w-0 flex-1 text-gray-600">
-                          {bowlerName} to {batterName} · {getBallDotText(ball)}{wicketText ? ` · ${wicketText}` : ''}
+                          {bowlerName} to {batterName} · {getBallDotText(ball)}{ball.bouncer ? ' bouncer' : ''}{wicketText ? ` · ${wicketText}` : ''}
                         </span>
                         {deletable && <button type="button" onClick={() => confirmDeleteEvent(event.id)} className="text-xs font-medium text-gray-600">{deleteConfirmId === event.id ? 'Confirm delete?' : 'Delete'}</button>}
                         {event.type === 'ball' && <button type="button" onClick={() => { setBallEditor({ mode: 'edit', eventId: event.id, index, initial: event }); closeBallLog() }} className="text-xs font-medium text-gray-600">Edit</button>}
@@ -773,6 +794,7 @@ export function LiveScorerScreen() {
         open
         title={ballEditor.mode === 'edit' ? 'Edit ball' : 'Insert ball'}
         initial={ballEditor.initial}
+        bouncersPerOver={rulesFromMatch(match).bouncersPerOver}
         bowlingTeam={bowlingTeam}
         battingTeam={battingTeam}
         strikerId={editorPrefixDerived?.strikerId ?? null}
@@ -816,7 +838,7 @@ export function LiveScorerScreen() {
 
       {/* Wicket modal */}
       <BottomSheet open={wicketOpen} onClose={() => setWicketOpen(false)} title="Wicket">
-        {wicketModifierCaption && <p className="text-sm mb-3" style={{ color: '#777' }}>{wicketModifierCaption}</p>}
+        {fullWicketModifierCaption && <p className="text-sm mb-3" style={{ color: '#777' }}>{fullWicketModifierCaption}</p>}
         <div className="grid grid-cols-2 gap-2 mb-4">
           {DISMISSAL_TYPES.map((d) => (
             <button key={d.type} type="button" disabled={!allowedPendingWickets.includes(d.type)} onClick={() => { setWicketType(d.type); setOutBatsmanId(strikerId); setFielderId('') }}
