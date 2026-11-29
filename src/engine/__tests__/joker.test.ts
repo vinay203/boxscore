@@ -97,7 +97,26 @@ describe('step 7a joker', () => {
     expect(secondDerived.batting.joker?.runs).toBe(2)
     expect(secondDerived.bowling.joker?.legalBalls).toBe(1)
     expect(getMatchResultFromState(match, all).text).toContain('Team 1 won by 2 runs')
-    expect(getPlayerOfTheMatch(match, all)).toMatchObject({ name: 'Jay', stat: '4 runs' })
+    expect(getPlayerOfTheMatch(match, all)).toMatchObject({ name: 'Jay', stat: '6 runs', teamName: 'Joker' })
+  })
+
+  it('selects a joker by combined wickets across both bowling innings', () => {
+    const match = makeMatch()
+    const all = [
+      innings('t1', 't2', [
+        { id: 'o1', type: 'openers', strikerId: 'a1', nonStrikerId: 'a2' },
+        { id: 'r1', type: 'ball', bowlerId: 'joker', delivery: 'legal', batRuns: 1, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0 },
+        { id: 'w1', type: 'ball', bowlerId: 'joker', delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: 'a2' } },
+      ]),
+      innings('t2', 't1', [
+        { id: 'o2', type: 'openers', strikerId: 'b1', nonStrikerId: 'b2' },
+        { id: 'r2', type: 'ball', bowlerId: 'joker', delivery: 'legal', batRuns: 1, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0 },
+        { id: 'w2', type: 'ball', bowlerId: 'joker', delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: 'b2' } },
+      ]),
+    ]
+    expect(getPlayerOfTheMatch(match, all)).toEqual({
+      name: 'Jay', stat: '2 wickets (3.0 eco)', teamName: 'Joker',
+    })
   })
 
   it('rejects joker batting when disabled and excludes him from fallback, remaining batters, and all-out wickets', () => {
@@ -216,6 +235,119 @@ describe('step 7a joker', () => {
     expect(useMatchStore.getState().match).toBeNull()
   })
 
+  it('updates joker rules safely, completes at the reduced all-out limit, protects finished innings, and rejects missing jokers', () => {
+    prepareSetup('Jay')
+    useMatchStore.getState().startMatch()
+    let match = useMatchStore.getState().match!
+    const selectedJoker = match.joker!.playerId
+    useMatchStore.getState().selectBowler(selectedJoker)
+    expect(useMatchStore.getState().updateJokerSettings({ canBowl: false })).toEqual({ ok: true })
+    expect(useMatchStore.getState().match?.joker?.canBowl).toBe(false)
+    expect(useMatchStore.getState().innings[0]?.currentBowlerId).toBe('')
+    expect(useMatchStore.getState().innings[0]?.pendingBowlerSelection).toBe(true)
+
+    const joker = match.joker!.playerId
+    useMatchStore.setState({ innings: [innings('t1', 't2', [
+      { id: 'o', type: 'openers', strikerId: joker, nonStrikerId: match.team1.players[0]!.id },
+      { id: 'faced', type: 'ball', bowlerId: match.team2.players[0]!.id, delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0 },
+    ])], currentInningsIndex: 0, matchStatus: 'live' })
+    const before = useMatchStore.getState()
+    expect(before.updateJokerSettings({ canBat: false })).toEqual({ ok: false, error: 'That setting would make an innings invalid' })
+    expect(useMatchStore.getState().match).toBe(before.match)
+    expect(useMatchStore.getState().innings).toBe(before.innings)
+
+    match = { ...match, joker: { ...match.joker!, canBat: true }, wicketLimit: 3 }
+    const batters = match.team1.players.slice(0, 3)
+    const twoWickets: Innings = innings('t1', 't2', [
+      { id: 'open', type: 'openers', strikerId: batters[0]!.id, nonStrikerId: batters[1]!.id },
+      { id: 'w1', type: 'ball', bowlerId: match.team2.players[0]!.id, delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: batters[0]!.id, newBatterId: batters[2]!.id } },
+      { id: 'w2', type: 'ball', bowlerId: match.team2.players[0]!.id, delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: batters[2]!.id } },
+    ])
+    useMatchStore.setState({ match, innings: [twoWickets], currentInningsIndex: 0, matchStatus: 'live' })
+    expect(useMatchStore.getState().updateJokerSettings({ canBat: false })).toEqual({ ok: true })
+    expect(useMatchStore.getState().matchStatus).toBe('innings_break')
+    expect(deriveForInnings(useMatchStore.getState().match!, useMatchStore.getState().innings, 0).completeReason).toBe('allOut')
+
+    const finishedMatch = { ...match, joker: { ...match.joker!, canBat: false } }
+    useMatchStore.setState({ match: finishedMatch, innings: [{ ...twoWickets, status: 'complete' }], currentInningsIndex: 0, matchStatus: 'innings_break' })
+    const finishedState = useMatchStore.getState()
+    expect(finishedState.updateJokerSettings({ canBat: true })).toEqual({ ok: false, error: 'That would change an innings that is already finished' })
+    expect(useMatchStore.getState().match).toBe(finishedState.match)
+
+    prepareSetup('')
+    useMatchStore.getState().startMatch()
+    expect(useMatchStore.getState().updateJokerSettings({ canBat: false })).toEqual({ ok: false, error: 'There is no joker in this match' })
+  })
+
+  it('adds, validates, and immediately uses a mid-match joker', () => {
+    prepareSetup('')
+    useMatchStore.getState().startMatch()
+    expect(useMatchStore.getState().setJoker('  ', true, true)).toMatchObject({ ok: false })
+    expect(useMatchStore.getState().setJoker('b2', true, true)).toMatchObject({ ok: false })
+    expect(useMatchStore.getState().setJoker('Jay', true, true)).toEqual({ ok: true })
+    const match = useMatchStore.getState().match!
+    const joker = match.team1.players.at(-1)!
+    expect(match.team2.players.at(-1)?.id).toBe(joker.id)
+    expect(joker.poolId).toBeTruthy()
+    expect(match.joker).toEqual({ playerId: joker.id, canBat: true, canBowl: true })
+    expect(useMatchStore.getState().setJoker('Second', true, true)).toEqual({ ok: false, error: 'This match already has a joker' })
+
+    useMatchStore.getState().selectOpeningBatsmen(joker.id, match.team1.players[0]!.id)
+    useMatchStore.getState().selectBowler(joker.id)
+    useMatchStore.getState().recordRun(4)
+    const derived = deriveForInnings(match, useMatchStore.getState().innings, 0)
+    expect(derived.batting[joker.id]?.runs).toBe(4)
+    expect(derived.bowling[joker.id]?.runs).toBe(4)
+    expect(match.team2.players.some((player) => player.id === joker.id)).toBe(true)
+  })
+
+  it('removes an uninvolved joker and refuses removal after batting, bowling, or fielding', () => {
+    prepareSetup('Jay')
+    useMatchStore.getState().startMatch()
+    let match = useMatchStore.getState().match!
+    const jokerId = match.joker!.playerId
+    expect(useMatchStore.getState().removeJoker()).toEqual({ ok: true })
+    expect(useMatchStore.getState().match?.joker).toBeUndefined()
+    expect(useMatchStore.getState().match?.team1.players.some((player) => player.id === jokerId)).toBe(false)
+    expect(useMatchStore.getState().match?.team2.players.some((player) => player.id === jokerId)).toBe(false)
+    expect(useMatchStore.getState().removeJoker()).toEqual({ ok: false, error: 'There is no joker in this match' })
+
+    for (const kind of ['batted', 'bowled', 'fielded']) {
+      prepareSetup('Jay')
+      useMatchStore.getState().startMatch()
+      match = useMatchStore.getState().match!
+      const activeJokerId = match.joker!.playerId
+      const events: InningsEvent[] = kind === 'batted'
+        ? [{ id: 'open', type: 'openers', strikerId: activeJokerId, nonStrikerId: match.team1.players[0]!.id }]
+        : kind === 'bowled'
+          ? [{ id: 'bowl', type: 'ball', bowlerId: activeJokerId, delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0 }]
+          : [{ id: 'field', type: 'ball', bowlerId: match.team2.players[0]!.id, delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'caught', outId: match.team1.players[0]!.id, fielderId: activeJokerId } }]
+      useMatchStore.setState({ innings: [innings('t1', 't2', events)], matchStatus: 'live' })
+      expect(useMatchStore.getState().removeJoker()).toEqual({ ok: false, error: 'The joker already played. Turn off Can bat and Can bowl instead.' })
+    }
+  })
+
+  it('keeps undo and redo working after each joker action', () => {
+    const verifyUndoRedo = (kind: 'update' | 'add' | 'remove') => {
+      prepareSetup(kind === 'add' ? '' : 'Jay')
+      useMatchStore.getState().startMatch()
+      if (kind === 'add') expect(useMatchStore.getState().setJoker('Jay', true, true).ok).toBe(true)
+      if (kind === 'update') expect(useMatchStore.getState().updateJokerSettings({ canBowl: false }).ok).toBe(true)
+      if (kind === 'remove') expect(useMatchStore.getState().removeJoker().ok).toBe(true)
+      const match = useMatchStore.getState().match!
+      useMatchStore.getState().selectOpeningBatsmen(match.team1.players[0]!.id, match.team1.players[1]!.id)
+      useMatchStore.getState().selectBowler(match.team2.players[0]!.id)
+      useMatchStore.getState().recordRun(1)
+      useMatchStore.getState().undoLastBall()
+      expect(useMatchStore.getState().redoStack).toHaveLength(1)
+      useMatchStore.getState().redoLastBall()
+      expect(deriveForInnings(useMatchStore.getState().match!, useMatchStore.getState().innings, 0).score.runs).toBe(1)
+    }
+    verifyUndoRedo('update')
+    verifyUndoRedo('add')
+    verifyUndoRedo('remove')
+  })
+
   it('marks joker and captain on both innings summary rows and preserves old and joker matches on resume and backup import', () => {
     const match = makeMatch()
     const firstInnings = innings('t1', 't2', [{ id: 'o', type: 'openers', strikerId: 'joker', nonStrikerId: 'a1' }])
@@ -236,19 +368,23 @@ describe('step 7a joker', () => {
     expect(useMatchStore.getState().screen).toBe('live')
     expect(getInningsSummary(oldMatch, [firstInnings], 0).runs).toBe(0)
 
+    useMatchStore.setState({ match, innings: [innings('t1', 't2', [])], currentInningsIndex: 0, matchStatus: 'live' })
+    expect(useMatchStore.getState().updateJokerSettings({ canBat: false, canBowl: false })).toEqual({ ok: true })
+    const updatedJokerMatch = useMatchStore.getState().match!
+    saveCurrentMatch({ match: updatedJokerMatch, innings: useMatchStore.getState().innings, currentInningsIndex: 0, matchStatus: 'live' })
+    useMatchStore.getState().initApp()
+    useMatchStore.getState().resumeMatch()
+    expect(useMatchStore.getState().match?.joker).toEqual({ playerId: 'joker', canBat: false, canBowl: false })
+
     const historyEntry = {
       id: 'joker-history', date: '2025-01-01T00:00:00.000Z', winnerName: 'Team 1', resultText: 'won',
-      team1Name: 'Team 1', team1Score: '0 / 0', team2Name: 'Team 2', team2Score: '0 / 0', match,
+      team1Name: 'Team 1', team1Score: '0 / 0', team2Name: 'Team 2', team2Score: '0 / 0', match: updatedJokerMatch,
       innings: [firstInnings, innings('t2', 't1', [])],
     }
     useMatchStore.setState({ matchHistory: [historyEntry], playerPool: [], savedTeams: [] })
     const backup = useMatchStore.getState().exportHistoryBackup()
     useMatchStore.setState({ matchHistory: [], match: null, innings: [], matchStatus: 'setup' })
     expect(useMatchStore.getState().importHistoryBackup(backup).ok).toBe(true)
-    expect(useMatchStore.getState().matchHistory[0]?.match?.joker).toEqual(match.joker)
-    saveCurrentMatch({ match, innings: [firstInnings], currentInningsIndex: 0, matchStatus: 'live' })
-    useMatchStore.getState().initApp()
-    useMatchStore.getState().resumeMatch()
-    expect(useMatchStore.getState().match?.joker).toEqual(match.joker)
+    expect(useMatchStore.getState().matchHistory[0]?.match?.joker).toEqual(updatedJokerMatch.joker)
   })
 })

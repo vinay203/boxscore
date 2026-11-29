@@ -19,12 +19,19 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const addPlayer = useMatchStore((state) => state.addPlayer)
   const removePlayer = useMatchStore((state) => state.removePlayer)
   const updateMatchSettings = useMatchStore((state) => state.updateMatchSettings)
+  const updateJokerSettings = useMatchStore((state) => state.updateJokerSettings)
+  const addJoker = useMatchStore((state) => state.setJoker)
+  const removeJoker = useMatchStore((state) => state.removeJoker)
+  const playerPool = useMatchStore((state) => state.playerPool)
   const [team1Name, setTeam1Name] = useState(match.team1.name)
   const [team1Players, setTeam1Players] = useState(match.team1.players.map((player) => player.name))
   const [team2Name, setTeam2Name] = useState(match.team2.name)
   const [team2Players, setTeam2Players] = useState(match.team2.players.map((player) => player.name))
   const [overs, setOvers] = useState(match.overs)
   const [wicketLimit, setWicketLimit] = useState(match.wicketLimit)
+  const [jokerName, setJokerName] = useState('')
+  const [jokerCanBat, setJokerCanBat] = useState(match.joker?.canBat ?? true)
+  const [jokerCanBowl, setJokerCanBowl] = useState(match.joker?.canBowl ?? true)
   const [addTeam1Name, setAddTeam1Name] = useState('')
   const [addTeam2Name, setAddTeam2Name] = useState('')
   const [error, setError] = useState('')
@@ -39,6 +46,11 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
     setTeam2Players(updated.team2.players.map((player) => player.name))
     setOvers(updated.overs)
     setWicketLimit(updated.wicketLimit)
+    setJokerName(updated.joker?.playerId
+      ? updated.team1.players.find((player) => player.id === updated.joker?.playerId)?.name ?? ''
+      : '')
+    setJokerCanBat(updated.joker?.canBat ?? true)
+    setJokerCanBowl(updated.joker?.canBowl ?? true)
   }
 
   const changePlayerName = (team: 1 | 2, index: number, name: string) => {
@@ -74,8 +86,36 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
       setError(result.error ?? 'Could not update match settings')
       return
     }
+    if (useMatchStore.getState().match?.joker) {
+      const jokerResult = updateJokerSettings({ canBat: jokerCanBat, canBowl: jokerCanBowl })
+      if (!jokerResult.ok) {
+        setError(jokerResult.error ?? 'Could not update joker settings')
+        return
+      }
+    }
     setError('')
     onClose()
+  }
+
+  const handleAddJoker = () => {
+    applyNames()
+    const result = addJoker(jokerName, jokerCanBat, jokerCanBowl)
+    if (!result.ok) {
+      setError(result.error ?? 'Could not add joker')
+      return
+    }
+    setError('')
+    reloadFromMatch()
+  }
+
+  const handleRemoveJoker = () => {
+    const result = removeJoker()
+    if (!result.ok) {
+      setError(result.error ?? 'Could not remove joker')
+      return
+    }
+    setError('')
+    reloadFromMatch()
   }
 
   const renderTeam = (
@@ -93,9 +133,10 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
     <div className="space-y-2">
       {team.players.map((player, index) => {
         const involved = isPlayerInvolved(innings, player.id)
+        const isJoker = player.id === match.joker?.playerId
         return <div key={player.id} className="flex items-center gap-2">
           <Input placeholder={`Player ${index + 1}`} value={playerNames[index] ?? player.name} onChange={(event) => changePlayerName(teamIndex, index, event.target.value)} />
-          <button type="button" disabled={involved} onClick={() => handleRemove(team, player.id)} className="shrink-0 rounded-full w-8 h-8 text-sm font-semibold" style={{ color: involved ? '#CCC' : '#777', background: involved ? '#F5F5F5' : '#EEE' }} aria-label={`Remove ${player.name}`}>x</button>
+          <button type="button" disabled={involved || isJoker} onClick={() => handleRemove(team, player.id)} className="shrink-0 rounded-full w-8 h-8 text-sm font-semibold" style={{ color: involved || isJoker ? '#CCC' : '#777', background: involved || isJoker ? '#F5F5F5' : '#EEE' }} aria-label={`Remove ${player.name}`}>x</button>
         </div>
       })}
     </div>
@@ -113,6 +154,39 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
       </div>
       {renderTeam(match.team1, 'Team 1', team1Name, setTeam1Name, team1Players, 1, addTeam1Name, setAddTeam1Name)}
       {renderTeam(match.team2, 'Team 2', team2Name, setTeam2Name, team2Players, 2, addTeam2Name, setAddTeam2Name)}
+      <section className="space-y-3">
+        <h4 className="text-sm font-semibold" style={{ color: '#111' }}>Joker</h4>
+        {!match.joker ? (
+          <>
+            <Input label="Joker plays for both teams" value={jokerName} onChange={(event) => setJokerName(event.target.value)} />
+            {playerPool.length > 0 && (
+              <div>
+                <p className="text-xs text-gray-500 mb-1.5">Saved players</p>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {playerPool.filter((player) => ![...match.team1.players, ...match.team2.players]
+                    .some((member) => member.name.trim().toLocaleLowerCase() === player.name.trim().toLocaleLowerCase()))
+                    .map((player) => <button key={player.id} type="button" onClick={() => setJokerName(player.name)} className="toss-btn whitespace-nowrap" style={{ padding: '7px 10px', fontSize: '11px' }}>{player.name}</button>)}
+                </div>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setJokerCanBat((value) => !value)} className={`toss-btn ${jokerCanBat ? 'selected-fill' : ''}`}>Can bat</button>
+              <button type="button" onClick={() => setJokerCanBowl((value) => !value)} className={`toss-btn ${jokerCanBowl ? 'selected-fill' : ''}`}>Can bowl</button>
+            </div>
+            <Button onClick={handleAddJoker}>Add joker</Button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-gray-700">{match.team1.players.find((player) => player.id === match.joker?.playerId)?.name} (J)</p>
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setJokerCanBat((value) => !value)} className={`toss-btn ${jokerCanBat ? 'selected-fill' : ''}`}>Can bat</button>
+              <button type="button" onClick={() => setJokerCanBowl((value) => !value)} className={`toss-btn ${jokerCanBowl ? 'selected-fill' : ''}`}>Can bowl</button>
+            </div>
+            {isPlayerInvolved(innings, match.joker.playerId) && <p className="text-xs text-gray-400">Already played - turn off Can bat and Can bowl instead</p>}
+            <button type="button" disabled={isPlayerInvolved(innings, match.joker.playerId)} onClick={handleRemoveJoker} className="toss-btn" style={{ color: isPlayerInvolved(innings, match.joker.playerId) ? '#BBB' : '#555', background: isPlayerInvolved(innings, match.joker.playerId) ? '#F5F5F5' : undefined }}>Remove joker</button>
+          </>
+        )}
+      </section>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <Button fullWidth onClick={save}>Save</Button>
     </div>

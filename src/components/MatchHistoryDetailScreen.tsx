@@ -486,7 +486,7 @@ function SquadsView({ match }: { match?: Match }) {
               <span className="w-5 h-5 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-[10px] font-bold">
                 {idx + 1}
               </span>
-              <span className="truncate">{p.name}</span>
+              <span className="truncate">{p.name}{p.id === match.team1.captainId ? ' (c)' : ''}{p.id === match.joker?.playerId ? ' (J)' : ''}</span>
             </div>
           ))}
         </div>
@@ -509,7 +509,7 @@ function SquadsView({ match }: { match?: Match }) {
               <span className="w-5 h-5 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-[10px] font-bold">
                 {idx + 1}
               </span>
-              <span className="truncate">{p.name}</span>
+              <span className="truncate">{p.name}{p.id === match.team2.captainId ? ' (c)' : ''}{p.id === match.joker?.playerId ? ' (J)' : ''}</span>
             </div>
           ))}
         </div>

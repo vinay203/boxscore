@@ -167,6 +167,9 @@ interface AppStore extends MatchState {
   addPlayer: (teamId: string, name: string) => EventActionResult
   removePlayer: (teamId: string, playerId: string) => EventActionResult
   updateMatchSettings: (settings: { overs?: number; wicketLimit?: number }) => EventActionResult
+  updateJokerSettings: (settings: { canBat?: boolean; canBowl?: boolean }) => EventActionResult
+  setJoker: (name: string, canBat: boolean, canBowl: boolean) => EventActionResult
+  removeJoker: () => EventActionResult
 }
 
 const defaultDraft = (): SetupDraft => ({
@@ -365,6 +368,48 @@ function getBallContextBefore(
     strikerId: derived.strikerId,
     nonStrikerId: derived.nonStrikerId,
     isFreeHit: derived.isFreeHitNext,
+  }
+}
+
+function validateMatchChange(
+  match: Match,
+  candidate: Match,
+  innings: Innings[],
+  currentInningsIndex: number,
+): string | undefined {
+  for (let index = 0; index < innings.length; index++) {
+    const inn = innings[index]
+    const before = deriveForInnings(match, innings, index)
+    const after = deriveForInnings(candidate, innings, index)
+    if (after.errors.length > before.errors.length) return 'That setting would make an innings invalid'
+    const isFinished = index < currentInningsIndex || inn.status === 'complete'
+    if (isFinished && (!before.isComplete || !after.isComplete || after.completeReason !== before.completeReason)) {
+      return 'That would change an innings that is already finished'
+    }
+  }
+  return undefined
+}
+
+function syncChangedMatch(
+  match: Match,
+  innings: Innings[],
+  currentInningsIndex: number,
+  matchStatus: MatchStatus,
+): MatchState {
+  const nextInnings = [...innings]
+  if (nextInnings[currentInningsIndex]) {
+    nextInnings[currentInningsIndex] = syncInnings(nextInnings[currentInningsIndex], match, nextInnings, currentInningsIndex)
+  }
+  const derived = nextInnings[currentInningsIndex]
+    ? deriveForInnings(match, nextInnings, currentInningsIndex)
+    : null
+  return {
+    match,
+    innings: nextInnings,
+    currentInningsIndex,
+    matchStatus: derived?.isComplete
+      ? currentInningsIndex === 0 ? 'innings_break' : 'complete'
+      : matchStatus,
   }
 }
 
@@ -1291,6 +1336,101 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     persist(newState)
     set({ ...newState, redoStack: [] })
     if (state.matchStatus === 'live' && nextMatchStatus === 'complete') get().finishMatch()
+    return { ok: true }
+  },
+
+  updateJokerSettings: (settings) => {
+    const state = get()
+    const { match } = state
+    if (!match?.joker) return { ok: false, error: 'There is no joker in this match' }
+    const candidate: Match = {
+      ...match,
+      joker: {
+        ...match.joker,
+        ...(settings.canBat !== undefined ? { canBat: settings.canBat } : {}),
+        ...(settings.canBowl !== undefined ? { canBowl: settings.canBowl } : {}),
+      },
+    }
+    const error = validateMatchChange(match, candidate, state.innings, state.currentInningsIndex)
+    if (error) return { ok: false, error }
+    const nextState = syncChangedMatch(candidate, state.innings, state.currentInningsIndex, state.matchStatus)
+    const currentInnings = nextState.innings[state.currentInningsIndex]
+    if (settings.canBowl === false && currentInnings?.currentBowlerId === match.joker.playerId) {
+      nextState.innings[state.currentInningsIndex] = {
+        ...currentInnings,
+        currentBowlerId: '',
+        pendingBowlerSelection: true,
+      }
+    }
+    persist(nextState)
+    set({ ...nextState, redoStack: [] })
+    if (state.matchStatus === 'live' && nextState.matchStatus === 'complete') get().finishMatch()
+    return { ok: true }
+  },
+
+  setJoker: (name, canBat, canBowl) => {
+    const state = get()
+    const { match } = state
+    if (!match) return { ok: false, error: 'No active match' }
+    if (match.joker) return { ok: false, error: 'This match already has a joker' }
+    const trimmedName = name.trim()
+    if (!trimmedName) return { ok: false, error: 'Joker name cannot be empty' }
+    if ([...match.team1.players, ...match.team2.players].some((player) =>
+      player.name.trim().toLocaleLowerCase() === trimmedName.toLocaleLowerCase())) {
+      return { ok: false, error: 'The joker has the same name as a team player' }
+    }
+
+    const linked = addOrFindPoolPlayer(trimmedName, state.playerPool)
+    const jokerPlayer = {
+      id: generateId(),
+      name: linked.player.name,
+      poolId: linked.player.id,
+      ...(linked.player.role ? { role: linked.player.role } : {}),
+    }
+    const candidate: Match = {
+      ...match,
+      team1: { ...match.team1, players: [...match.team1.players, jokerPlayer] },
+      team2: { ...match.team2, players: [...match.team2.players, jokerPlayer] },
+      joker: { playerId: jokerPlayer.id, canBat, canBowl },
+    }
+    const error = validateMatchChange(match, candidate, state.innings, state.currentInningsIndex)
+    if (error) return { ok: false, error }
+    if (linked.added) savePlayerPool(linked.pool)
+    const nextState = syncChangedMatch(candidate, state.innings, state.currentInningsIndex, state.matchStatus)
+    persist(nextState)
+    set({ ...nextState, playerPool: linked.pool, redoStack: [] })
+    if (state.matchStatus === 'live' && nextState.matchStatus === 'complete') get().finishMatch()
+    return { ok: true }
+  },
+
+  removeJoker: () => {
+    const state = get()
+    const { match } = state
+    if (!match?.joker) return { ok: false, error: 'There is no joker in this match' }
+    const jokerId = match.joker.playerId
+    if (isPlayerInvolved(state.innings, jokerId)) {
+      return { ok: false, error: 'The joker already played. Turn off Can bat and Can bowl instead.' }
+    }
+    const candidate: Match = {
+      ...match,
+      team1: {
+        ...match.team1,
+        players: match.team1.players.filter((player) => player.id !== jokerId),
+        ...(match.team1.captainId === jokerId ? { captainId: undefined } : {}),
+      },
+      team2: {
+        ...match.team2,
+        players: match.team2.players.filter((player) => player.id !== jokerId),
+        ...(match.team2.captainId === jokerId ? { captainId: undefined } : {}),
+      },
+      joker: undefined,
+    }
+    const error = validateMatchChange(match, candidate, state.innings, state.currentInningsIndex)
+    if (error) return { ok: false, error }
+    const nextState = syncChangedMatch(candidate, state.innings, state.currentInningsIndex, state.matchStatus)
+    persist(nextState)
+    set({ ...nextState, redoStack: [] })
+    if (state.matchStatus === 'live' && nextState.matchStatus === 'complete') get().finishMatch()
     return { ok: true }
   },
 

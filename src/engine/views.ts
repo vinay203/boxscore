@@ -211,8 +211,8 @@ export function getPlayerOfTheMatch(
 ): { name: string; stat: string; teamName: string } {
   let bestBatsman = { name: '', runs: -1, teamName: '' }
   let bestBowler = { name: '', wickets: -1, economy: 999, teamName: '' }
-  const seenBatsmanIds = new Set<string>()
-  const seenBowlerIds = new Set<string>()
+  const battingTotals = new Map<string, { name: string; runs: number; teamName: string }>()
+  const bowlingTotals = new Map<string, { name: string; wickets: number; runs: number; legalBalls: number; teamName: string }>()
 
   for (let idx = 0; idx < allInnings.length; idx++) {
     const inn = allInnings[idx]
@@ -223,36 +223,58 @@ export function getPlayerOfTheMatch(
       match.team1.id === inn.bowlingTeamId ? match.team1 : match.team2
 
     for (const player of battingTeam.players) {
-      if (seenBatsmanIds.has(player.id)) continue
-      seenBatsmanIds.add(player.id)
       const stats = derived.batting[player.id]
-      const runs = stats ? stats.runs : 0
-      if (runs > bestBatsman.runs) {
-        bestBatsman = {
+      const previous = battingTotals.get(player.id)
+      if (previous) {
+        previous.runs += stats?.runs ?? 0
+      } else {
+        battingTotals.set(player.id, {
           name: player.name,
-          runs,
-          teamName: battingTeam.name,
-        }
+          runs: stats?.runs ?? 0,
+          teamName: player.id === match.joker?.playerId ? 'Joker' : battingTeam.name,
+        })
       }
     }
 
     for (const player of bowlingTeam.players) {
-      if (seenBowlerIds.has(player.id)) continue
-      seenBowlerIds.add(player.id)
       const stats = derived.bowling[player.id]
-      if (stats) {
-        if (
-          stats.wickets > bestBowler.wickets ||
-          (stats.wickets === bestBowler.wickets &&
-            stats.economy < bestBowler.economy)
-        ) {
-          bestBowler = {
-            name: player.name,
-            wickets: stats.wickets,
-            economy: stats.economy,
-            teamName: bowlingTeam.name,
-          }
+      if (!stats) continue
+      const previous = bowlingTotals.get(player.id)
+      if (previous) {
+        previous.wickets += stats.wickets
+        previous.runs += stats.runs
+        previous.legalBalls += stats.legalBalls
+      } else {
+        bowlingTotals.set(player.id, {
+          name: player.name,
+          wickets: stats.wickets,
+          runs: stats.runs,
+          legalBalls: stats.legalBalls,
+          teamName: player.id === match.joker?.playerId ? 'Joker' : bowlingTeam.name,
+        })
+      }
+    }
+  }
+
+  for (const batter of battingTotals.values()) {
+    if (batter.runs > bestBatsman.runs) {
+        bestBatsman = {
+          name: batter.name,
+          runs: batter.runs,
+          teamName: batter.teamName,
         }
+    }
+  }
+
+  for (const bowler of bowlingTotals.values()) {
+    const economy = bowler.legalBalls > 0 ? bowler.runs / (bowler.legalBalls / 6) : 0
+    if (bowler.wickets > bestBowler.wickets ||
+      (bowler.wickets === bestBowler.wickets && economy < bestBowler.economy)) {
+      bestBowler = {
+        name: bowler.name,
+        wickets: bowler.wickets,
+        economy,
+        teamName: bowler.teamName,
       }
     }
   }
