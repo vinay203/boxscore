@@ -55,7 +55,11 @@ export function MatchSetupScreen() {
     }, 2000)
   }
 
-  const canProceedStep1 = setupDraft.overs > 0 && setupDraft.wicketLimit > 0
+  const coveredOvers = setupDraft.maxOversPerBowler * setupDraft.playersPerTeam
+  const bowlingCapacityError = setupDraft.maxOversPerBowler > 0 && coveredOvers < setupDraft.overs
+    ? `With ${setupDraft.playersPerTeam} possible bowlers, a maximum of ${setupDraft.maxOversPerBowler} ${setupDraft.maxOversPerBowler === 1 ? 'over' : 'overs'} each only covers ${coveredOvers} overs.`
+    : ''
+  const canProceedStep1 = setupDraft.overs > 0 && setupDraft.wicketLimit > 0 && !bowlingCapacityError
   const duplicateTeam1Name = findDuplicateTypedName(setupDraft.team1Players)
   const duplicateTeam2Name = findDuplicateTypedName(setupDraft.team2Players)
   const canProceedStep2 = setupDraft.team1Name.trim().length > 0 && !duplicateTeam1Name
@@ -186,14 +190,16 @@ export function MatchSetupScreen() {
             onChange={(e) => updateSetupDraft({ title: e.target.value })}
           />
           <div className="mt-2">
-            <Stepper label="Total overs" value={setupDraft.overs} onChange={(v) => updateSetupDraft({ overs: v })} min={1} max={20} step={1} />
+            <Stepper label="Total overs" value={setupDraft.overs} onChange={(v) => updateSetupDraft({ overs: v, maxOversPerBowler: Math.min(setupDraft.maxOversPerBowler, v) })} min={1} max={20} step={1} />
             <Stepper label="Wickets per innings" value={setupDraft.wicketLimit} onChange={(v) => updateSetupDraft({ wicketLimit: v })} min={1} max={10} />
             <Stepper label="Players per team" value={setupDraft.playersPerTeam} onChange={handlePlayersChange} min={3} max={11} />
           </div>
           <Card className="mt-4">
-            <h3 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Bouncers</h3>
+            <h3 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Bowling rules</h3>
             <Stepper label="Bouncers per over" value={setupDraft.bouncersPerOver} onChange={(v) => updateSetupDraft({ bouncersPerOver: v })} min={0} max={6} step={1} />
             <button type="button" onClick={() => updateSetupDraft({ bouncerOverLimitIsNoBall: !setupDraft.bouncerOverLimitIsNoBall })} className={`toss-btn mt-2 ${setupDraft.bouncerOverLimitIsNoBall ? 'selected-fill' : ''}`}>Extra bouncer is a no-ball</button>
+            <Stepper label="Max overs per bowler (0 = no limit)" value={setupDraft.maxOversPerBowler} onChange={(v) => updateSetupDraft({ maxOversPerBowler: v })} min={0} max={setupDraft.overs} step={1} />
+            {bowlingCapacityError && <p className="mt-2 text-xs text-red-600">{bowlingCapacityError}</p>}
           </Card>
           <Button fullWidth className="mt-6 flex items-center justify-center gap-2" disabled={!canProceedStep1} onClick={() => setSetupStep(2)}>
             Next <ArrowRight size={18} />

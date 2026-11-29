@@ -376,6 +376,11 @@ export function deriveInnings(
       const isLegal = ev.delivery === 'legal'
       const isThisBallFreeHit: boolean = isFreeHitState
 
+      const maxBallsPerBowler = ctx.rules.maxOversPerBowler * 6
+      if (maxBallsPerBowler > 0 && (bowling[ev.bowlerId]?.legalBalls ?? 0) >= maxBallsPerBowler) {
+        errors.push('Bowler has bowled the maximum overs')
+      }
+
       if (ev.bowlerId === ctx.rules.jokerId && !ctx.rules.jokerCanBowl) {
         errors.push('Joker is not allowed to bowl')
       }

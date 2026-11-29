@@ -44,6 +44,43 @@ export function getCurrentOverBouncers(
   return { count, limit, limitReached: limit > 0 && count >= limit }
 }
 
+function formatOvers(legalBalls: number): string {
+  return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`
+}
+
+export function getBowlerQuotas(
+  match: Match,
+  allInnings: Innings[],
+  inningsIndex: number,
+): Record<string, { legalBalls: number; oversDisplay: string; maxBalls: number; atLimit: boolean }> {
+  const innings = allInnings[inningsIndex]
+  const derived = deriveForInnings(match, allInnings, inningsIndex)
+  const bowlingTeam = match.team1.id === innings?.bowlingTeamId ? match.team1 : match.team2
+  const maxBalls = rulesFromMatch(match).maxOversPerBowler * 6
+  return Object.fromEntries(bowlingTeam.players.map((player) => {
+    const legalBalls = derived.bowling[player.id]?.legalBalls ?? 0
+    return [player.id, {
+      legalBalls,
+      oversDisplay: formatOvers(legalBalls),
+      maxBalls,
+      atLimit: maxBalls > 0 && legalBalls >= maxBalls,
+    }]
+  }))
+}
+
+export function getBowlingCapacityError(match: Match): string | undefined {
+  const maxOvers = rulesFromMatch(match).maxOversPerBowler
+  if (maxOvers <= 0) return undefined
+  const jokerCanBowl = match.joker?.canBowl ?? true
+  const possibleBowlers = [match.team1, match.team2].map((team) => team.players.filter((player) =>
+    jokerCanBowl || player.id !== match.joker?.playerId,
+  ).length)
+  const count = Math.min(...possibleBowlers)
+  const coveredOvers = count * maxOvers
+  if (coveredOvers >= match.overs) return undefined
+  return `With ${count} possible bowlers, a maximum of ${maxOvers} ${maxOvers === 1 ? 'over' : 'overs'} each only covers ${coveredOvers} overs.`
+}
+
 export function getBowlerChoices(match: Match, inningsIndex: number): Player[] {
   const bowlingTeam = inningsIndex === 0
     ? (match.team1.id === match.battingFirstId ? match.team2 : match.team1)

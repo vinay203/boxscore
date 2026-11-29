@@ -29,6 +29,7 @@ import {
   getRequiredInfo,
   getBowlerChoices,
   getCurrentOverBouncers,
+  getBowlerQuotas,
   rulesFromMatch,
   type DerivedBall,
 } from '../engine'
@@ -301,6 +302,8 @@ export function LiveScorerScreen() {
     remainingBatsmen.some((remaining) => remaining.id === player.id) || current?.currentBatsmanIds.includes(player.id),
   )
   const bowlerChoices = getBowlerChoices(match, currentInningsIndex)
+  const bowlerQuotas = getBowlerQuotas(match, innings, currentInningsIndex)
+  const maxOversPerBowler = rulesFromMatch(match).maxOversPerBowler
   const jokerCanBat = match.joker?.canBat ?? false
   const jokerCanBowl = match.joker?.canBowl ?? false
   const jokerCapabilities = jokerCanBat && jokerCanBowl ? 'bat & bowl' : jokerCanBat ? 'bat' : jokerCanBowl ? 'bowl' : ''
@@ -674,22 +677,30 @@ export function LiveScorerScreen() {
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {bowlerChoices.map((player) => {
             const stats = derived?.bowling[player.id]
-            const disabled = player.id === lastBowlerId && bowlingTeam.players.length > 2
+            const quota = bowlerQuotas[player.id]!
+            const disabled = quota.atLimit || (player.id === lastBowlerId && bowlingTeam.players.length > 2)
+            const oversText = maxOversPerBowler > 0
+              ? `${quota.oversDisplay}/${maxOversPerBowler} ov`
+              : `${quota.oversDisplay} ov`
             return (
               <button
                 key={player.id}
                 type="button"
                 disabled={disabled}
-                onClick={() => selectBowler(player.id)}
+                onClick={() => {
+                  const result = selectBowler(player.id)
+                  if (!result.ok && result.error) toast.error(result.error)
+                }}
                 className={`sheet-option ${disabled ? 'disabled' : 'btn-press'}`}
               >
                 <span className="font-medium" style={{ color: '#111' }}>{player.name}{player.id === match.joker?.playerId ? ' (J)' : ''}</span>
                 <span className="text-xs" style={{ color: '#999' }}>
-                  {stats?.oversDisplay ?? '0.0'} ov · {stats?.runs ?? 0}r · {stats?.wickets ?? 0}w
+                  {oversText} · {stats?.runs ?? 0}r · {stats?.wickets ?? 0}w
                 </span>
               </button>
             )
           })}
+          {bowlerChoices.length > 0 && bowlerChoices.every((player) => bowlerQuotas[player.id]?.atLimit) && <p className="text-xs text-gray-500">Everyone has bowled the maximum. Raise the limit in Edit Match.</p>}
         </div>
       </BottomSheet>
 

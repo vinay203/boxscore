@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import {
   deriveForInnings,
   getCurrentOverBouncers,
+  getBowlerQuotas,
+  getBowlingCapacityError,
   validateBallInput,
   formatScore,
   getInningsSummary,
@@ -62,6 +64,7 @@ interface SetupDraft {
   jokerCanBowl: boolean
   bouncersPerOver: number
   bouncerOverLimitIsNoBall: boolean
+  maxOversPerBowler: number
 }
 
 type DeliveryInput = BallInput
@@ -148,7 +151,7 @@ interface AppStore extends MatchState {
       bouncer?: boolean
     },
   ) => EventActionResult
-  selectBowler: (bowlerId: string) => void
+  selectBowler: (bowlerId: string) => EventActionResult
   cancelBowlerSelection: () => void
   selectOpeningBatsmen: (strikerId: string, nonStrikerId: string) => EventActionResult
   cancelBatsmanSelection: () => void
@@ -175,7 +178,7 @@ interface AppStore extends MatchState {
   removePlayer: (teamId: string, playerId: string) => EventActionResult
   updateMatchSettings: (settings: { overs?: number; wicketLimit?: number }) => EventActionResult
   updateJokerSettings: (settings: { canBat?: boolean; canBowl?: boolean }) => EventActionResult
-  updateMatchRules: (settings: { bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean }) => EventActionResult
+  updateMatchRules: (settings: { bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean; maxOversPerBowler?: number }) => EventActionResult
   setJoker: (name: string, canBat: boolean, canBowl: boolean) => EventActionResult
   removeJoker: () => EventActionResult
 }
@@ -198,6 +201,7 @@ const defaultDraft = (): SetupDraft => ({
   jokerCanBowl: true,
   bouncersPerOver: 2,
   bouncerOverLimitIsNoBall: false,
+  maxOversPerBowler: 0,
 })
 
 function createTeam(name: string, playerNames: string[]): Team {
@@ -785,7 +789,6 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       team2.players = [...team2.players, jokerPlayer]
       joker = { playerId: jokerPlayer.id, canBat: setupDraft.jokerCanBat, canBowl: setupDraft.jokerCanBowl }
     }
-    if (firstTeam.changed || secondTeam.changed || jokerPoolChanged) savePlayerPool(playerPool)
     const tossWinnerId =
       setupDraft.tossWinnerTeam === 1 ? team1.id : team2.id
     const otherTeamId = tossWinnerId === team1.id ? team2.id : team1.id
@@ -804,10 +807,12 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       rules: {
         bouncersPerOver: setupDraft.bouncersPerOver,
         bouncerOverLimitIsNoBall: setupDraft.bouncerOverLimitIsNoBall,
-        maxOversPerBowler: 0,
+        maxOversPerBowler: setupDraft.maxOversPerBowler,
       },
       ...(joker ? { joker } : {}),
     }
+    if (getBowlingCapacityError(match)) return
+    if (firstTeam.changed || secondTeam.changed || jokerPoolChanged) savePlayerPool(playerPool)
 
     const battingTeam =
       battingFirstId === team1.id ? team1 : team2
@@ -1031,10 +1036,14 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   selectBowler: (bowlerId) => {
     const state = get()
     const { match, innings, currentInningsIndex } = state
-    if (!match) return
-    if (bowlerId === match.joker?.playerId && !match.joker.canBowl) return
+    if (!match) return { ok: false, error: 'No active match' }
+    if (bowlerId === match.joker?.playerId && !match.joker.canBowl) return { ok: false, error: 'Joker is not allowed to bowl' }
+    if (getBowlerQuotas(match, innings, currentInningsIndex)[bowlerId]?.atLimit) {
+      return { ok: false, error: 'Bowler has bowled the maximum overs' }
+    }
 
     const current = innings[currentInningsIndex]
+    if (!current) return { ok: false, error: 'No active innings' }
     const updated: Innings = {
       ...current,
       currentBowlerId: bowlerId,
@@ -1053,6 +1062,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
 
     persist(newState)
     set(newState)
+    return { ok: true }
   },
 
   cancelBowlerSelection: () => {
@@ -1324,6 +1334,8 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       team2,
       playersPerTeam: Math.max(team1.players.length, team2.players.length),
     }
+    const capacityError = getBowlingCapacityError(updatedMatch)
+    if (capacityError) return { ok: false, error: capacityError }
     const newState: MatchState = {
       match: updatedMatch,
       innings: state.innings,
@@ -1349,7 +1361,12 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       ...match,
       ...(overs !== undefined ? { overs } : {}),
       ...(wicketLimit !== undefined ? { wicketLimit } : {}),
+      ...(overs !== undefined && match.rules ? {
+        rules: { ...match.rules, maxOversPerBowler: Math.min(match.rules.maxOversPerBowler ?? 0, overs) },
+      } : {}),
     }
+    const capacityError = getBowlingCapacityError(candidateMatch)
+    if (capacityError) return { ok: false, error: capacityError }
     for (let index = 0; index < innings.length; index++) {
       const inn = innings[index]
       if (!(inn.events?.length)) continue
@@ -1399,6 +1416,8 @@ export const useMatchStore = create<AppStore>((set, get) => ({
         ...(settings.canBowl !== undefined ? { canBowl: settings.canBowl } : {}),
       },
     }
+    const capacityError = getBowlingCapacityError(candidate)
+    if (capacityError) return { ok: false, error: capacityError }
     const error = validateMatchChange(match, candidate, state.innings, state.currentInningsIndex)
     if (error) return { ok: false, error }
     const nextState = syncChangedMatch(candidate, state.innings, state.currentInningsIndex, state.matchStatus)
@@ -1423,15 +1442,23 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       (!Number.isInteger(settings.bouncersPerOver) || settings.bouncersPerOver < 0 || settings.bouncersPerOver > 6)) {
       return { ok: false, error: 'Bouncers per over must be an integer from 0 to 6' }
     }
+    if (settings.maxOversPerBowler !== undefined &&
+      (!Number.isInteger(settings.maxOversPerBowler) || settings.maxOversPerBowler < 0 || settings.maxOversPerBowler > state.match.overs)) {
+      return { ok: false, error: `Max overs per bowler must be an integer from 0 to ${state.match.overs}` }
+    }
     const candidate: Match = {
       ...state.match,
       rules: {
         ...state.match.rules,
         bouncersPerOver: settings.bouncersPerOver ?? state.match.rules?.bouncersPerOver ?? 2,
         bouncerOverLimitIsNoBall: settings.bouncerOverLimitIsNoBall ?? state.match.rules?.bouncerOverLimitIsNoBall ?? false,
-        maxOversPerBowler: state.match.rules?.maxOversPerBowler ?? 0,
+        maxOversPerBowler: settings.maxOversPerBowler ?? state.match.rules?.maxOversPerBowler ?? 0,
       },
     }
+    const validationError = validateMatchChange(state.match, candidate, state.innings, state.currentInningsIndex)
+    if (validationError) return { ok: false, error: validationError }
+    const capacityError = getBowlingCapacityError(candidate)
+    if (capacityError) return { ok: false, error: capacityError }
     const nextState = syncChangedMatch(candidate, state.innings, state.currentInningsIndex, state.matchStatus)
     persist(nextState)
     set({ ...nextState, redoStack: [] })
@@ -1463,6 +1490,8 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       team2: { ...match.team2, players: [...match.team2.players, jokerPlayer] },
       joker: { playerId: jokerPlayer.id, canBat, canBowl },
     }
+    const capacityError = getBowlingCapacityError(candidate)
+    if (capacityError) return { ok: false, error: capacityError }
     const error = validateMatchChange(match, candidate, state.innings, state.currentInningsIndex)
     if (error) return { ok: false, error }
     if (linked.added) savePlayerPool(linked.pool)
