@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { PageTransition } from './ui/PageTransition'
@@ -6,10 +6,12 @@ import { Card } from './ui/Card'
 import { useMatchStore } from '../store/matchStore'
 import { MatchHistoryDetailScreen } from './MatchHistoryDetailScreen'
 import { getStoredHistorySizeKB } from '../store/persistence'
+import { formatDayCapsLine, getDayCaps, groupHistoryByDay } from '../stats'
 
 export function MatchHistoryScreen() {
   const {
     matchHistory,
+    playerPool,
     setScreen,
     selectedHistoryMatchId,
     setSelectedHistoryMatchId,
@@ -21,6 +23,10 @@ export function MatchHistoryScreen() {
 
   const [showClearConfirm, setShowClearConfirm] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const historyDays = useMemo(() => groupHistoryByDay(matchHistory), [matchHistory])
+  const capsByDay = useMemo(() => new Map(historyDays
+    .filter((group) => group.day)
+    .map((group) => [group.day, formatDayCapsLine(getDayCaps(matchHistory, playerPool, group.day))])), [historyDays, matchHistory, playerPool])
 
   const exportBackup = () => {
     const blob = new Blob([exportHistoryBackup()], { type: 'application/json' })
@@ -169,8 +175,15 @@ export function MatchHistoryScreen() {
           <div className="mt-3">{importButton}</div>
         </Card>
       ) : (
-        <div className="space-y-3">
-          {matchHistory.map((m) => {
+        <div className="space-y-4">
+          {historyDays.map((group) => (
+            <section key={group.day || 'unknown-date'}>
+              <h2 className="text-xs font-semibold text-gray-500 px-1 mb-1">{group.label}</h2>
+              {group.day && capsByDay.get(group.day) && (
+                <p className="text-[10px] text-gray-400 px-1 mb-2">{capsByDay.get(group.day)}</p>
+              )}
+              <div className="space-y-3">
+          {group.entries.map((m) => {
             const hasFullData = !!(m.match && m.innings)
             const dateStr = new Date(m.date).toLocaleDateString(undefined, {
               weekday: 'short',
@@ -229,6 +242,9 @@ export function MatchHistoryScreen() {
               </button>
             )
           })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
     </PageTransition>

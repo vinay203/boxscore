@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, History, Users } from 'lucide-react'
+import { ChevronRight, History, Users, BarChart3 } from 'lucide-react'
 import { Button } from './ui/Button'
 import { BottomSheet } from './ui/BottomSheet'
 import { Card } from './ui/Card'
@@ -72,6 +72,9 @@ export function HomeScreen() {
           </Button>
           <Button fullWidth variant="secondary" onClick={() => setScreen('players')} className="flex items-center justify-center gap-2">
             <Users size={16} /> Players ({playerPool.length})
+          </Button>
+          <Button fullWidth variant="secondary" onClick={() => setScreen('stats')} className="flex items-center justify-center gap-2">
+            <BarChart3 size={16} /> Stats
           </Button>
           {lastMatch && (
             <button

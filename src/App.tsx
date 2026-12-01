@@ -7,6 +7,7 @@ import { LiveScorerScreen } from './components/LiveScorerScreen'
 import { MatchSummaryScreen } from './components/MatchSummaryScreen'
 import { MatchHistoryScreen } from './components/MatchHistoryScreen'
 import { PlayersScreen } from './components/PlayersScreen'
+import { StatsScreen } from './components/StatsScreen'
 import { useMatchStore } from './store/matchStore'
 
 function App() {
@@ -22,6 +23,7 @@ function App() {
         {screen === 'home' && <HomeScreen key="home" />}
         {screen === 'history' && <MatchHistoryScreen key="history" />}
         {screen === 'players' && <PlayersScreen key="players" />}
+        {screen === 'stats' && <StatsScreen key="stats" />}
         {screen === 'setup' && <MatchSetupScreen key="setup" />}
         {screen === 'live' && <LiveScorerScreen key="live" />}
         {screen === 'summary' && <MatchSummaryScreen key="summary" />}

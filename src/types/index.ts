@@ -147,4 +147,4 @@ export interface CompletedMatchSummary {
   }
 }
 
-export type Screen = 'home' | 'history' | 'players' | 'setup' | 'live' | 'summary'
+export type Screen = 'home' | 'history' | 'players' | 'stats' | 'setup' | 'live' | 'summary'
