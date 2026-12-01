@@ -55,8 +55,9 @@ overs, wicketsPerInnings, playersPerTeam, freeHitAfterNoBall, freeHitAfterWide (
 [x] 7a joker: setup, can-bat/can-bowl rules, engine checks, pickers, labels
 [x] 7b joker mid-match: change rules, add or remove a joker after the start
 [x] 8a bouncer toggle, per-over counter, optional no-ball for the extra bouncer, rule settings
-[ ] 8b max overs per bowler
-[ ] 9  Orange Cap / Purple Cap per Saturday and all-time, career stats, leaderboards
+[x] 8b max overs per bowler
+[x] 9a stats engine (pure code + tests)
+[ ] 9b Stats screen, player profile sheet, day headers with Orange/Purple Cap in History
 [ ] 10 Rule presets (standard / gully / custom), Super Over, last-man-stands, retired-hurt return,
        edge case: wickets limit equal to team size
 [ ] 11 Live info: current/required run rate, partnership, last 6 balls, projected score, commentary;
