@@ -8,6 +8,7 @@ import { PageTransition } from './ui/PageTransition'
 import { StepIndicator } from './ui/StepIndicator'
 import { Stepper } from './ui/Stepper'
 import { findDuplicateTypedName, useMatchStore } from '../store/matchStore'
+import { detectPreset } from '../engine'
 import type { PlayerRole } from '../types'
 
 const roleChoices: (PlayerRole | null)[] = [null, 'batsman', 'bowler', 'allrounder', 'wicketkeeper']
@@ -20,6 +21,7 @@ export function MatchSetupScreen() {
     setupStep,
     setupDraft,
     updateSetupDraft,
+    applyPresetToDraft,
     setSetupStep,
     startMatch,
     resetToHome,
@@ -222,10 +224,20 @@ export function MatchSetupScreen() {
             <Stepper label="Players per team" value={setupDraft.playersPerTeam} onChange={handlePlayersChange} min={3} max={11} />
           </div>
           <Card className="mt-4">
-            <h3 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Bowling rules</h3>
+            <h3 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Match rules</h3>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {(['standard', 'gully', 'custom'] as const).map((preset) => <button key={preset} type="button" onClick={() => { if (preset !== 'custom') applyPresetToDraft(preset) }} className={`toss-btn ${detectPreset(setupDraft) === preset ? 'selected' : ''}`}>{preset[0]!.toUpperCase() + preset.slice(1)}</button>)}
+            </div>
+            <p className="text-xs text-gray-400 mb-3">Standard = free hit after no-ball, 2 bouncers per over. Gully = relaxed: no free hit, no bouncer limit.</p>
             <Stepper label="Bouncers per over" value={setupDraft.bouncersPerOver} onChange={(v) => updateSetupDraft({ bouncersPerOver: v })} min={0} max={6} step={1} />
             <button type="button" onClick={() => updateSetupDraft({ bouncerOverLimitIsNoBall: !setupDraft.bouncerOverLimitIsNoBall })} className={`toss-btn mt-2 ${setupDraft.bouncerOverLimitIsNoBall ? 'selected-fill' : ''}`}>Extra bouncer is a no-ball</button>
             <Stepper label="Max overs per bowler (0 = no limit)" value={setupDraft.maxOversPerBowler} onChange={(v) => updateSetupDraft({ maxOversPerBowler: v })} min={0} max={setupDraft.overs} step={1} />
+            <div className="flex flex-wrap gap-2 mt-3 mb-2">
+              <button type="button" onClick={() => updateSetupDraft({ freeHitAfterNoBall: !setupDraft.freeHitAfterNoBall })} className={`toss-btn ${setupDraft.freeHitAfterNoBall ? 'selected-fill' : ''}`}>Free hit after no-ball</button>
+              <button type="button" onClick={() => updateSetupDraft({ freeHitAfterWide: !setupDraft.freeHitAfterWide })} className={`toss-btn ${setupDraft.freeHitAfterWide ? 'selected-fill' : ''}`}>Free hit after wide</button>
+            </div>
+            <Stepper label="Runs for a wide" value={setupDraft.wideRuns} onChange={(v) => updateSetupDraft({ wideRuns: v })} min={0} max={2} step={1} />
+            <Stepper label="Runs for a no-ball" value={setupDraft.noBallRuns} onChange={(v) => updateSetupDraft({ noBallRuns: v })} min={0} max={2} step={1} />
             {bowlingCapacityError && <p className="mt-2 text-xs text-red-600">{bowlingCapacityError}</p>}
           </Card>
           <Button fullWidth className="mt-6 flex items-center justify-center gap-2" disabled={!canProceedStep1} onClick={() => setSetupStep(2)}>

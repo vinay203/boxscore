@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Button } from './ui/Button'
 import { BottomSheet } from './ui/BottomSheet'
+import { Card } from './ui/Card'
 import { Input } from './ui/Input'
 import { Stepper } from './ui/Stepper'
-import { isPlayerInvolved } from '../engine'
+import { detectPreset, isPlayerInvolved } from '../engine'
 import type { Innings, Match, Team } from '../types'
 import { useMatchStore } from '../store/matchStore'
 
@@ -21,6 +22,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const updateMatchSettings = useMatchStore((state) => state.updateMatchSettings)
   const updateJokerSettings = useMatchStore((state) => state.updateJokerSettings)
   const updateMatchRules = useMatchStore((state) => state.updateMatchRules)
+  const applyPresetToMatch = useMatchStore((state) => state.applyPresetToMatch)
   const addJoker = useMatchStore((state) => state.setJoker)
   const removeJoker = useMatchStore((state) => state.removeJoker)
   const playerPool = useMatchStore((state) => state.playerPool)
@@ -33,6 +35,10 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const [bouncersPerOver, setBouncersPerOver] = useState(match.rules?.bouncersPerOver ?? 2)
   const [bouncerOverLimitIsNoBall, setBouncerOverLimitIsNoBall] = useState(match.rules?.bouncerOverLimitIsNoBall ?? false)
   const [maxOversPerBowler, setMaxOversPerBowler] = useState(match.rules?.maxOversPerBowler ?? 0)
+  const [freeHitAfterNoBall, setFreeHitAfterNoBall] = useState(match.rules?.freeHitAfterNoBall ?? true)
+  const [freeHitAfterWide, setFreeHitAfterWide] = useState(match.rules?.freeHitAfterWide ?? false)
+  const [wideRuns, setWideRuns] = useState(match.rules?.wideRuns ?? 1)
+  const [noBallRuns, setNoBallRuns] = useState(match.rules?.noBallRuns ?? 1)
   const [jokerName, setJokerName] = useState('')
   const [jokerCanBat, setJokerCanBat] = useState(match.joker?.canBat ?? true)
   const [jokerCanBowl, setJokerCanBowl] = useState(match.joker?.canBowl ?? true)
@@ -53,6 +59,10 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
     setBouncersPerOver(updated.rules?.bouncersPerOver ?? 2)
     setBouncerOverLimitIsNoBall(updated.rules?.bouncerOverLimitIsNoBall ?? false)
     setMaxOversPerBowler(updated.rules?.maxOversPerBowler ?? 0)
+    setFreeHitAfterNoBall(updated.rules?.freeHitAfterNoBall ?? true)
+    setFreeHitAfterWide(updated.rules?.freeHitAfterWide ?? false)
+    setWideRuns(updated.rules?.wideRuns ?? 1)
+    setNoBallRuns(updated.rules?.noBallRuns ?? 1)
     setJokerName(updated.joker?.playerId
       ? updated.team1.players.find((player) => player.id === updated.joker?.playerId)?.name ?? ''
       : '')
@@ -88,7 +98,9 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
 
   const save = () => {
     applyNames()
-    const rulesResult = updateMatchRules({ bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler })
+    const rules = { freeHitAfterNoBall, freeHitAfterWide, wideRuns, noBallRuns, bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler }
+    const preset = detectPreset(rules)
+    const rulesResult = preset === 'custom' ? updateMatchRules(rules) : applyPresetToMatch(preset)
     if (!rulesResult.ok) {
       setError(rulesResult.error ?? 'Could not update bowling rules')
       return
@@ -164,12 +176,28 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
         <Stepper label="Total overs" value={overs} onChange={(value) => { setOvers(value); setMaxOversPerBowler((current) => Math.min(current, value)) }} min={1} max={20} step={1} />
         <Stepper label="Wickets per innings" value={wicketLimit} onChange={setWicketLimit} min={1} max={10} />
       </div>
-      <section>
-        <h4 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Bowling rules</h4>
+      <Card>
+        <h4 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Match rules</h4>
+        <div className="flex flex-wrap gap-2 mb-2">
+          {(['standard', 'gully', 'custom'] as const).map((preset) => <button key={preset} type="button" onClick={() => {
+            if (preset === 'custom') return
+            const values = preset === 'standard'
+              ? { freeHitAfterNoBall: true, freeHitAfterWide: false, wideRuns: 1, noBallRuns: 1, bouncersPerOver: 2, bouncerOverLimitIsNoBall: false, maxOversPerBowler: 0 }
+              : { freeHitAfterNoBall: false, freeHitAfterWide: false, wideRuns: 1, noBallRuns: 1, bouncersPerOver: 0, bouncerOverLimitIsNoBall: false, maxOversPerBowler: 0 }
+            setFreeHitAfterNoBall(values.freeHitAfterNoBall); setFreeHitAfterWide(values.freeHitAfterWide); setWideRuns(values.wideRuns); setNoBallRuns(values.noBallRuns); setBouncersPerOver(values.bouncersPerOver); setBouncerOverLimitIsNoBall(values.bouncerOverLimitIsNoBall); setMaxOversPerBowler(Math.min(values.maxOversPerBowler, overs))
+          }} className={`toss-btn ${detectPreset({ freeHitAfterNoBall, freeHitAfterWide, wideRuns, noBallRuns, bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler }) === preset ? 'selected' : ''}`}>{preset[0]!.toUpperCase() + preset.slice(1)}</button>)}
+        </div>
+        <p className="text-xs text-gray-400 mb-3">Standard = free hit after no-ball, 2 bouncers per over. Gully = relaxed: no free hit, no bouncer limit.</p>
         <Stepper label="Bouncers per over" value={bouncersPerOver} onChange={setBouncersPerOver} min={0} max={6} step={1} />
         <button type="button" onClick={() => setBouncerOverLimitIsNoBall((value) => !value)} className={`toss-btn mt-2 ${bouncerOverLimitIsNoBall ? 'selected-fill' : ''}`}>Extra bouncer is a no-ball</button>
         <Stepper label="Max overs per bowler (0 = no limit)" value={maxOversPerBowler} onChange={setMaxOversPerBowler} min={0} max={overs} step={1} />
-      </section>
+        <div className="flex flex-wrap gap-2 mt-3 mb-2">
+          <button type="button" onClick={() => setFreeHitAfterNoBall((value) => !value)} className={`toss-btn ${freeHitAfterNoBall ? 'selected-fill' : ''}`}>Free hit after no-ball</button>
+          <button type="button" onClick={() => setFreeHitAfterWide((value) => !value)} className={`toss-btn ${freeHitAfterWide ? 'selected-fill' : ''}`}>Free hit after wide</button>
+        </div>
+        <Stepper label="Runs for a wide" value={wideRuns} onChange={setWideRuns} min={0} max={2} step={1} />
+        <Stepper label="Runs for a no-ball" value={noBallRuns} onChange={setNoBallRuns} min={0} max={2} step={1} />
+      </Card>
       {renderTeam(match.team1, 'Team 1', team1Name, setTeam1Name, team1Players, 1, addTeam1Name, setAddTeam1Name)}
       {renderTeam(match.team2, 'Team 2', team2Name, setTeam2Name, team2Players, 2, addTeam2Name, setAddTeam2Name)}
       <section className="space-y-3">

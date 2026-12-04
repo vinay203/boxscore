@@ -82,6 +82,10 @@ export interface Match {
 }
 
 export interface MatchExtraRules {
+  freeHitAfterNoBall?: boolean
+  freeHitAfterWide?: boolean
+  wideRuns?: number
+  noBallRuns?: number
   bouncersPerOver?: number
   bouncerOverLimitIsNoBall?: boolean
   maxOversPerBowler?: number

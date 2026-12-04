@@ -993,6 +993,29 @@ describe('Store & Engine Integration (Task 4)', () => {
     }).error).toBe('Bowler must be from the bowling team')
   })
 
+  it('preserves outEnd and crease positions when the editor changes only the bowler', () => {
+    setupTestMatch()
+    const store = useMatchStore.getState()
+    const match = store.match!
+    const [striker, nonStriker, incoming] = match.team1.players
+    store.selectOpeningBatsmen(striker!.id, nonStriker!.id)
+    store.selectBowler(match.team2.players[0]!.id)
+    expect(store.recordWicket('runOut', striker!.id, incoming!.id, { batRuns: 1, outEnd: 'strikerEnd' }).ok).toBe(true)
+    const innBefore = useMatchStore.getState().innings[0]!
+    const event = innBefore.events!.find((item) => item.type === 'ball')
+    if (!event || event.type !== 'ball' || !event.wicket) throw new Error('Expected run-out ball')
+    const creaseBefore = innBefore.currentBatsmanIds
+    const built = buildBallFromEditor({ choice: 'legal', runs: 1, bowlerId: match.team2.players[1]!.id, wicket: event.wicket, id: event.id })
+    if ('error' in built) throw new Error(built.error)
+    expect(useMatchStore.getState().editEvent(event.id, built.ball).ok).toBe(true)
+    const innAfter = useMatchStore.getState().innings[0]!
+    expect(innAfter.currentBatsmanIds).toEqual(creaseBefore)
+    expect(innAfter.events!.find((item) => item.id === event.id)).toMatchObject({
+      type: 'ball', bowlerId: match.team2.players[1]!.id,
+      wicket: { kind: 'runOut', outEnd: 'strikerEnd' },
+    })
+  })
+
   it('rejects wicket edits that bring back the other batter or a dismissed batter', () => {
     setupTestMatch(6, 4)
     let store = useMatchStore.getState()

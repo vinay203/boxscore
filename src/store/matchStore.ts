@@ -11,6 +11,7 @@ import {
   getPlayerOfTheMatch,
   isPlayerInvolved,
   syncInnings,
+  RULE_PRESETS,
 } from '../engine'
 import type { BallInput, BallValidationContext } from '../engine/validation'
 import type { DeliveryKind, InningsEvent, Wicket } from '../engine/types'
@@ -64,6 +65,10 @@ interface SetupDraft {
   jokerName: string
   jokerCanBat: boolean
   jokerCanBowl: boolean
+  freeHitAfterNoBall: boolean
+  freeHitAfterWide: boolean
+  wideRuns: number
+  noBallRuns: number
   bouncersPerOver: number
   bouncerOverLimitIsNoBall: boolean
   maxOversPerBowler: number
@@ -127,6 +132,7 @@ interface AppStore extends MatchState {
   discardCurrentMatch: () => void
   hasResumableMatch: () => boolean
   updateSetupDraft: (partial: Partial<SetupDraft>) => void
+  applyPresetToDraft: (name: 'standard' | 'gully') => void
   startNewMatch: () => void
   startMatch: () => void
   recordRun: (runs: number) => void
@@ -183,7 +189,8 @@ interface AppStore extends MatchState {
   removePlayer: (teamId: string, playerId: string) => EventActionResult
   updateMatchSettings: (settings: { overs?: number; wicketLimit?: number }) => EventActionResult
   updateJokerSettings: (settings: { canBat?: boolean; canBowl?: boolean }) => EventActionResult
-  updateMatchRules: (settings: { bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean; maxOversPerBowler?: number }) => EventActionResult
+  updateMatchRules: (settings: { freeHitAfterNoBall?: boolean; freeHitAfterWide?: boolean; wideRuns?: number; noBallRuns?: number; bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean; maxOversPerBowler?: number }) => EventActionResult
+  applyPresetToMatch: (name: 'standard' | 'gully') => EventActionResult
   setJoker: (name: string, canBat: boolean, canBowl: boolean) => EventActionResult
   removeJoker: () => EventActionResult
 }
@@ -206,6 +213,10 @@ const defaultDraft = (): SetupDraft => ({
   jokerName: '',
   jokerCanBat: true,
   jokerCanBowl: true,
+  freeHitAfterNoBall: true,
+  freeHitAfterWide: false,
+  wideRuns: 1,
+  noBallRuns: 1,
   bouncersPerOver: 2,
   bouncerOverLimitIsNoBall: false,
   maxOversPerBowler: 0,
@@ -409,8 +420,11 @@ function validateMatchChange(
     const inn = innings[index]
     const before = deriveForInnings(match, innings, index)
     const after = deriveForInnings(candidate, innings, index)
-    if (after.errors.length > before.errors.length) return 'That setting would make an innings invalid'
     const isFinished = index < currentInningsIndex || inn.status === 'complete'
+    if (isFinished && (after.score.runs !== before.score.runs || after.score.wickets !== before.score.wickets)) {
+      return 'That would change an innings that is already finished'
+    }
+    if (after.errors.length > before.errors.length) return 'That setting would make an innings invalid'
     if (isFinished && (!before.isComplete || !after.isComplete || after.completeReason !== before.completeReason)) {
       return 'That would change an innings that is already finished'
     }
@@ -768,6 +782,12 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     })
   },
 
+  applyPresetToDraft: (name) => {
+    const preset = RULE_PRESETS[name]
+    const draft = get().setupDraft
+    get().updateSetupDraft({ ...preset, maxOversPerBowler: Math.min(preset.maxOversPerBowler, draft.overs) })
+  },
+
   startNewMatch: () => {
     set({
       setupDraft: defaultDraft(),
@@ -834,6 +854,10 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       tossWinnerId,
       battingFirstId,
       rules: {
+        freeHitAfterNoBall: setupDraft.freeHitAfterNoBall,
+        freeHitAfterWide: setupDraft.freeHitAfterWide,
+        wideRuns: setupDraft.wideRuns,
+        noBallRuns: setupDraft.noBallRuns,
         bouncersPerOver: setupDraft.bouncersPerOver,
         bouncerOverLimitIsNoBall: setupDraft.bouncerOverLimitIsNoBall,
         maxOversPerBowler: setupDraft.maxOversPerBowler,
@@ -1521,6 +1545,12 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       (!Number.isInteger(settings.bouncersPerOver) || settings.bouncersPerOver < 0 || settings.bouncersPerOver > 6)) {
       return { ok: false, error: 'Bouncers per over must be an integer from 0 to 6' }
     }
+    if (settings.wideRuns !== undefined && (!Number.isInteger(settings.wideRuns) || settings.wideRuns < 0 || settings.wideRuns > 2)) {
+      return { ok: false, error: 'Runs for a wide must be an integer from 0 to 2' }
+    }
+    if (settings.noBallRuns !== undefined && (!Number.isInteger(settings.noBallRuns) || settings.noBallRuns < 0 || settings.noBallRuns > 2)) {
+      return { ok: false, error: 'Runs for a no-ball must be an integer from 0 to 2' }
+    }
     if (settings.maxOversPerBowler !== undefined &&
       (!Number.isInteger(settings.maxOversPerBowler) || settings.maxOversPerBowler < 0 || settings.maxOversPerBowler > state.match.overs)) {
       return { ok: false, error: `Max overs per bowler must be an integer from 0 to ${state.match.overs}` }
@@ -1529,6 +1559,10 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       ...state.match,
       rules: {
         ...state.match.rules,
+        freeHitAfterNoBall: settings.freeHitAfterNoBall ?? state.match.rules?.freeHitAfterNoBall ?? true,
+        freeHitAfterWide: settings.freeHitAfterWide ?? state.match.rules?.freeHitAfterWide ?? false,
+        wideRuns: settings.wideRuns ?? state.match.rules?.wideRuns ?? 1,
+        noBallRuns: settings.noBallRuns ?? state.match.rules?.noBallRuns ?? 1,
         bouncersPerOver: settings.bouncersPerOver ?? state.match.rules?.bouncersPerOver ?? 2,
         bouncerOverLimitIsNoBall: settings.bouncerOverLimitIsNoBall ?? state.match.rules?.bouncerOverLimitIsNoBall ?? false,
         maxOversPerBowler: settings.maxOversPerBowler ?? state.match.rules?.maxOversPerBowler ?? 0,
@@ -1541,8 +1575,11 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     const nextState = syncChangedMatch(candidate, state.innings, state.currentInningsIndex, state.matchStatus)
     persist(nextState)
     set({ ...nextState, redoStack: [] })
+    if (state.matchStatus === 'live' && nextState.matchStatus === 'complete') get().finishMatch()
     return { ok: true }
   },
+
+  applyPresetToMatch: (name) => get().updateMatchRules(RULE_PRESETS[name]),
 
   setJoker: (name, canBat, canBowl) => {
     const state = get()

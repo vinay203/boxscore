@@ -36,6 +36,7 @@ export function BallEditorSheet(props: Props) {
   const [outId, setOutId] = useState('')
   const [fielderId, setFielderId] = useState<string | null>(null)
   const [newBatterId, setNewBatterId] = useState<string | null>(null)
+  const [outEnd, setOutEnd] = useState<'auto' | 'strikerEnd' | 'nonStrikerEnd'>(props.initial.wicket?.outEnd ?? 'auto')
   const [bouncer, setBouncer] = useState(props.initial.bouncer ?? false)
   const [error, setError] = useState('')
 
@@ -66,10 +67,12 @@ export function BallEditorSheet(props: Props) {
       bouncer,
       ...(props.initial.id ? { id: props.initial.id } : {}),
       ...(currentKind ? { wicket: {
+        ...props.initial.wicket,
         kind: currentKind,
         outId: wicketOutId,
-        ...(selectedFielder ? { fielderId: selectedFielder } : {}),
-        ...(selectedNewBatter ? { newBatterId: selectedNewBatter } : {}),
+        fielderId: selectedFielder || undefined,
+        newBatterId: selectedNewBatter || undefined,
+        outEnd: ['runOut', 'obstructingField'].includes(currentKind) && outEnd !== 'auto' ? outEnd : undefined,
       } } : {}),
     })
     if ('error' in result) {
@@ -123,6 +126,12 @@ export function BallEditorSheet(props: Props) {
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setFielderId('')} className={`toss-btn ${!selectedFielder ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>Skip</button>
             {props.bowlingTeam.players.map((player) => <button key={player.id} type="button" onClick={() => setFielderId(player.id)} className={`toss-btn ${selectedFielder === player.id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{player.name}</button>)}
+          </div>
+        </div>}
+        {['runOut', 'obstructingField'].includes(currentKind) && <div>
+          <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out at</p>
+          <div className="flex flex-wrap gap-2">
+            {([['auto', 'Auto'], ['strikerEnd', "Striker's end"], ['nonStrikerEnd', "Non-striker's end"]] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setOutEnd(value)} className={`toss-btn ${outEnd === value ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>{label}</button>)}
           </div>
         </div>}
         <div>
