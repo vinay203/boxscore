@@ -126,6 +126,63 @@ describe('saved teams and captains', () => {
     expect(match.team2.captainId).toBe(match.team2.players[0]!.id)
   })
 
+  it('applies setup roles to match players and pool players while preserving roles for none and blank slots', () => {
+    useMatchStore.setState({ playerPool: [
+      { id: 'existing-bat', name: 'Existing batter', role: 'batsman', createdAt: '2026-01-01' },
+      { id: 'existing-none', name: 'Existing no role', createdAt: '2026-01-01' },
+      { id: 'existing-keep', name: 'Existing keeper', role: 'wicketkeeper', createdAt: '2026-01-01' },
+    ] })
+    useMatchStore.getState().updateSetupDraft({
+      playersPerTeam: 3,
+      team1Players: ['Existing batter', 'Existing no role', ''],
+      team1Roles: ['allrounder', 'bowler', 'bowler'],
+      team2Players: ['Existing keeper', 'Another player', ''],
+      team2Roles: [null, null, 'batsman'],
+    })
+    useMatchStore.getState().startMatch()
+    const { match, playerPool } = useMatchStore.getState()
+    expect(match!.team1.players.map((player) => player.role)).toEqual(['allrounder', 'bowler', undefined])
+    expect(match!.team2.players[0]!.role).toBe('wicketkeeper')
+    expect(playerPool.find((player) => player.name === 'Existing batter')?.role).toBe('allrounder')
+    expect(playerPool.find((player) => player.name === 'Existing no role')?.role).toBe('bowler')
+    expect(playerPool.find((player) => player.name === 'Existing keeper')?.role).toBe('wicketkeeper')
+    expect(playerPool.some((player) => !player.name)).toBe(false)
+  })
+
+  it('saves explicit pool roles, applies saved-team roles, and keeps both role arrays aligned when resizing', () => {
+    const store = useMatchStore.getState()
+    store.updateSetupDraft({
+      playersPerTeam: 3, team1Name: 'Roles XI',
+      team1Players: ['Saved one', 'Saved two', ''],
+      team1Roles: ['wicketkeeper', 'batsman', null],
+    })
+    expect(useMatchStore.getState().saveTeamFromDraft(1).ok).toBe(true)
+    const saved = useMatchStore.getState()
+    const roleOne = saved.playerPool.find((player) => player.name === 'Saved one')!
+    const roleTwo = saved.playerPool.find((player) => player.name === 'Saved two')!
+    expect(roleOne.role).toBe('wicketkeeper')
+    expect(roleTwo.role).toBe('batsman')
+
+    useMatchStore.getState().updateSetupDraft({ team2Players: ['', '', ''], team2Roles: [null, null, null] })
+    useMatchStore.getState().applySavedTeamToDraft(2, saved.savedTeams[0]!.id)
+    let draft = useMatchStore.getState().setupDraft
+    expect(draft.team2Roles.slice(0, 2)).toEqual(['wicketkeeper', 'batsman'])
+    expect(draft.team2Players.slice(0, 2)).toEqual(['Saved one', 'Saved two'])
+
+    useMatchStore.getState().updateSetupDraft({ playersPerTeam: 4 })
+    draft = useMatchStore.getState().setupDraft
+    expect(draft.team1Roles).toHaveLength(4)
+    expect(draft.team2Roles).toHaveLength(4)
+    expect(draft.team1Players).toHaveLength(4)
+    expect(draft.team2Players).toHaveLength(4)
+    expect(draft.team2Roles.slice(0, 2)).toEqual(['wicketkeeper', 'batsman'])
+    useMatchStore.getState().updateSetupDraft({ playersPerTeam: 2 })
+    draft = useMatchStore.getState().setupDraft
+    expect(draft.team1Roles).toHaveLength(2)
+    expect(draft.team2Roles).toHaveLength(2)
+    expect(draft.team2Roles).toEqual(['wicketkeeper', 'batsman'])
+  })
+
   it('adds distinct non-placeholder history names once without changing history', () => {
     const history: CompletedMatchSummary[] = [{
       id: 'history', date: '2026-01-01', winnerName: 'A', resultText: 'A won',

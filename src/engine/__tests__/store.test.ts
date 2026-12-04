@@ -506,6 +506,29 @@ describe('Store & Engine Integration (Task 4)', () => {
     expect(afterRedo.currentBowlerId).toBe(beforeUndo.currentBowlerId)
   })
 
+  it('redo restores the redone ball bowler after a different bowler was selected', () => {
+    setupTestMatch(2, 3)
+    const store = useMatchStore.getState()
+    const match = store.match!
+    const bowler1 = match.team2.players[0]!
+    const bowler4 = match.team2.players[3]!
+    store.selectOpeningBatsmen(match.team1.players[0]!.id, match.team1.players[1]!.id)
+    store.selectBowler(bowler1.id)
+    for (let index = 0; index < 4; index++) useMatchStore.getState().recordRun(0)
+    useMatchStore.getState().undoLastBall()
+    useMatchStore.getState().changeBowlerRequest()
+    expect(useMatchStore.getState().selectBowler(bowler4.id).ok).toBe(true)
+
+    useMatchStore.getState().redoLastBall()
+    const state = useMatchStore.getState()
+    expect(state.innings[0]!.currentBowlerId).toBe(bowler1.id)
+    expect(state.innings[0]!.pendingBowlerSelection).toBe(false)
+
+    state.recordRun(0)
+    const lastBall = useMatchStore.getState().innings[0]!.events!.filter((event) => event.type === 'ball').at(-1)
+    expect(lastBall?.type === 'ball' ? lastBall.bowlerId : '').toBe(bowler1.id)
+  })
+
   it('any new scoring or administrative event clears redo history', () => {
     const runKinds = ['recordDelivery', 'recordWicket', 'swapBatsmen', 'retireBatsman', 'endInningsEarly', 'selectOpeningBatsmen'] as const
     for (const kind of runKinds) {

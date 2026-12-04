@@ -53,8 +53,10 @@ interface SetupDraft {
   playersPerTeam: number
   team1Name: string
   team1Players: string[]
+  team1Roles: (PlayerRole | null)[]
   team2Name: string
   team2Players: string[]
+  team2Roles: (PlayerRole | null)[]
   team1CaptainIndex: number | null
   team2CaptainIndex: number | null
   tossWinnerTeam: 1 | 2 | null
@@ -190,8 +192,10 @@ const defaultDraft = (): SetupDraft => ({
   playersPerTeam: 6,
   team1Name: '',
   team1Players: Array(6).fill(''),
+  team1Roles: Array(6).fill(null),
   team2Name: '',
   team2Players: Array(6).fill(''),
+  team2Roles: Array(6).fill(null),
   team1CaptainIndex: null,
   team2CaptainIndex: null,
   tossWinnerTeam: null,
@@ -276,7 +280,7 @@ function addOrFindPoolPlayer(name: string, pool: PoolPlayer[]): { player: PoolPl
   return { player, pool: sortPlayerPool([...pool, player]), added: true }
 }
 
-function attachPoolPlayers(team: Team, typedNames: string[], pool: PoolPlayer[]) {
+function attachPoolPlayers(team: Team, typedNames: string[], roles: (PlayerRole | null)[], pool: PoolPlayer[]) {
   let nextPool = pool
   let changed = false
   const linkedTeam: Team = {
@@ -287,7 +291,14 @@ function attachPoolPlayers(team: Team, typedNames: string[], pool: PoolPlayer[])
       const linked = addOrFindPoolPlayer(typedName, nextPool)
       nextPool = linked.pool
       changed ||= linked.added
-      return { ...player, poolId: linked.player.id, ...(linked.player.role ? { role: linked.player.role } : {}) }
+      let poolPlayer = linked.player
+      const selectedRole = roles[index]
+      if (selectedRole && selectedRole !== poolPlayer.role) {
+        poolPlayer = { ...poolPlayer, role: selectedRole }
+        nextPool = nextPool.map((candidate) => candidate.id === poolPlayer.id ? poolPlayer : candidate)
+        changed = true
+      }
+      return { ...player, poolId: poolPlayer.id, ...(poolPlayer.role ? { role: poolPlayer.role } : {}) }
     }),
   }
   return { team: linkedTeam, pool: nextPool, changed }
@@ -511,6 +522,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     const draft = state.setupDraft
     const teamName = (teamNo === 1 ? draft.team1Name : draft.team2Name).trim()
     const typedNames = teamNo === 1 ? draft.team1Players : draft.team2Players
+    const roles = teamNo === 1 ? draft.team1Roles : draft.team2Roles
     const captainIndex = teamNo === 1 ? draft.team1CaptainIndex : draft.team2CaptainIndex
     if (!teamName) return { ok: false, error: 'Team name cannot be empty' }
     if (typedNames.filter((name) => name.trim()).length < 2) {
@@ -520,11 +532,15 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     if (duplicate) return { ok: false, error: `Two players are named ${duplicate}. Use different names, for example ${duplicate} K and ${duplicate} S.` }
 
     let pool = state.playerPool
-    const playerIds = typedNames.flatMap((name) => {
+    const playerIds = typedNames.flatMap((name, index) => {
       const trimmed = name.trim()
       if (!trimmed) return []
       const linked = addOrFindPoolPlayer(trimmed, pool)
       pool = linked.pool
+      const role = roles[index]
+      if (role && role !== linked.player.role) {
+        pool = pool.map((player) => player.id === linked.player.id ? { ...player, role } : player)
+      }
       return [linked.player.id]
     })
     const captainPoolIndex = captainIndex === null || !typedNames[captainIndex]?.trim()
@@ -558,18 +574,22 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       .slice(0, 11)
     const size = Math.min(11, Math.max(state.setupDraft.playersPerTeam, players.length))
     const resize = (current: string[]) => [...current, ...Array(Math.max(0, size - current.length)).fill('')].slice(0, size)
+    const resizeRoles = (current: (PlayerRole | null)[]) => [...current, ...Array(Math.max(0, size - current.length)).fill(null)].slice(0, size)
     const teamPlayers = Array(size).fill('') as string[]
-    players.forEach((player, index) => { teamPlayers[index] = player.name })
+    const teamRoles = Array(size).fill(null) as (PlayerRole | null)[]
+    players.forEach((player, index) => { teamPlayers[index] = player.name; teamRoles[index] = player.role ?? null })
     const captainIndex = team.captainId ? players.findIndex((player) => player.id === team.captainId) : -1
     set({ setupDraft: {
       ...state.setupDraft,
       playersPerTeam: size,
       team1Players: resize(state.setupDraft.team1Players),
+      team1Roles: resizeRoles(state.setupDraft.team1Roles),
       team2Players: resize(state.setupDraft.team2Players),
+      team2Roles: resizeRoles(state.setupDraft.team2Roles),
       ...(teamNo === 1 ? {
-        team1Name: team.name, team1Players: teamPlayers, team1CaptainIndex: captainIndex >= 0 ? captainIndex : null,
+        team1Name: team.name, team1Players: teamPlayers, team1Roles: teamRoles, team1CaptainIndex: captainIndex >= 0 ? captainIndex : null,
       } : {
-        team2Name: team.name, team2Players: teamPlayers, team2CaptainIndex: captainIndex >= 0 ? captainIndex : null,
+        team2Name: team.name, team2Players: teamPlayers, team2Roles: teamRoles, team2CaptainIndex: captainIndex >= 0 ? captainIndex : null,
       }),
     } })
   },
@@ -732,8 +752,14 @@ export const useMatchStore = create<AppStore>((set, get) => ({
           }
           return arr.slice(0, next.playersPerTeam)
         }
+        const resizeRoles = (arr: (PlayerRole | null)[]) => [
+          ...arr,
+          ...Array(Math.max(0, next.playersPerTeam - arr.length)).fill(null),
+        ].slice(0, next.playersPerTeam)
         next.team1Players = resize(next.team1Players)
+        next.team1Roles = resizeRoles(next.team1Roles)
         next.team2Players = resize(next.team2Players)
+        next.team2Roles = resizeRoles(next.team2Roles)
       }
       return { setupDraft: next }
     })
@@ -756,8 +782,8 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       .map((name) => name.trim().toLocaleLowerCase()).filter(Boolean)
     if (jokerName && teamNames.includes(jokerName.toLocaleLowerCase())) return
 
-    const firstTeam = attachPoolPlayers(createTeam(setupDraft.team1Name, setupDraft.team1Players), setupDraft.team1Players, get().playerPool)
-    const secondTeam = attachPoolPlayers(createTeam(setupDraft.team2Name, setupDraft.team2Players), setupDraft.team2Players, firstTeam.pool)
+    const firstTeam = attachPoolPlayers(createTeam(setupDraft.team1Name, setupDraft.team1Players), setupDraft.team1Players, setupDraft.team1Roles, get().playerPool)
+    const secondTeam = attachPoolPlayers(createTeam(setupDraft.team2Name, setupDraft.team2Players), setupDraft.team2Players, setupDraft.team2Roles, firstTeam.pool)
     const draftCaptain1 = setupDraft.team1CaptainIndex
     const draftCaptain2 = setupDraft.team2CaptainIndex
     const team1: Team = {
@@ -1608,6 +1634,19 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     if (!match || !event) return
     const current = innings[currentInningsIndex]
     const recomputed = recomputeEventChange(match, innings, currentInningsIndex, [...(current.events ?? []), event], false)
+    if (event.type === 'ball') {
+      const derived = deriveForInnings(match, recomputed.innings, currentInningsIndex)
+      if (!derived.needsNewBowler && !derived.isComplete) {
+        const updatedInnings = [...recomputed.innings]
+        const updatedCurrent = updatedInnings[currentInningsIndex]!
+        updatedInnings[currentInningsIndex] = {
+          ...updatedCurrent,
+          currentBowlerId: event.bowlerId,
+          pendingBowlerSelection: false,
+        }
+        recomputed.innings = updatedInnings
+      }
+    }
     const newState: MatchState = {
       match,
       innings: recomputed.innings,

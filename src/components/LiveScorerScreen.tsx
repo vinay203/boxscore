@@ -33,7 +33,7 @@ import {
   rulesFromMatch,
   type DerivedBall,
 } from '../engine'
-import type { ExtraType, Player, WicketType } from '../types'
+import type { ExtraType, Player, PlayerRole, WicketType } from '../types'
 import type { InningsEvent } from '../engine/types'
 import {
   getPlayerById,
@@ -41,6 +41,18 @@ import {
   getTeamById,
   vibrate,
 } from '../utils/cricket'
+
+const roleLabels: Record<PlayerRole, string> = {
+  batsman: 'Bat', bowler: 'Bowl', allrounder: 'AR', wicketkeeper: 'WK',
+}
+
+function playerNameWithRole(player: Player, jokerId?: string): string {
+  return `${player.name}${player.id === jokerId ? ' (J)' : ''}${player.role ? ` - ${roleLabels[player.role]}` : ''}`
+}
+
+function PlayerNameLabel({ player, jokerId }: { player: Player; jokerId?: string }) {
+  return <>{player.name}{player.id === jokerId ? ' (J)' : ''}{player.role && <span className="text-[11px] font-normal text-gray-400"> - {roleLabels[player.role]}</span>}</>
+}
 
 function getBallDotText(ball: DerivedBall): string {
   if (ball.delivery === 'wide') return `Wd${ball.wideExtraRuns || ''}${ball.wicket ? 'W' : ''}`
@@ -130,7 +142,7 @@ function OpeningBatsmenForm({
               onClick={() => setSelectedStriker(p.id)}
               className={`sheet-option ${(selectedStriker || battingChoices[0]?.id) === p.id ? 'selected' : ''}`}
             >
-              <span className="font-medium" style={{ color: '#111' }}>{p.name}{p.id === jokerId ? ' (J)' : ''}</span>
+              <span className="font-medium" style={{ color: '#111' }}><PlayerNameLabel player={p} jokerId={jokerId} /></span>
               {(selectedStriker || battingChoices[0]?.id) === p.id && <span style={{ fontSize: '12px', color: '#888' }}>Striker</span>}
             </button>
           ))}
@@ -298,6 +310,8 @@ export function LiveScorerScreen() {
   const bouncerCount = getCurrentOverBouncers(match, innings, currentInningsIndex)
 
   const remainingBatsmen = summary ? summary.remainingBatsmen : []
+  const retireNewBatsman = remainingBatsmen.find((player) => player.id === retireNewBatsmanId)
+  const selectedNewBatsman = remainingBatsmen.find((player) => player.id === (newBatsmanId || remainingBatsmen[0]?.id))
   const openingBatterChoices = battingTeam.players.filter((player) =>
     remainingBatsmen.some((remaining) => remaining.id === player.id) || current?.currentBatsmanIds.includes(player.id),
   )
@@ -600,8 +614,7 @@ export function LiveScorerScreen() {
           </div>
           <div className="stats-row grid-cols-6 px-3">
             <span className="col-span-2 truncate font-medium">
-              <span>{current.currentBowlerId ? getPlayerName(match, current.bowlingTeamId, current.currentBowlerId) : '—'}</span>
-              {bouncerCount.limit > 0 && <span className="block text-xs" style={{ color: bouncerCount.limitReached ? '#555' : '#999' }}>Bouncers this over: {bouncerCount.count}/{bouncerCount.limit}{bouncerCount.limitReached ? ' (limit reached)' : ''}</span>}
+              <span className="block truncate">{current.currentBowlerId ? getPlayerName(match, current.bowlingTeamId, current.currentBowlerId) : '—'}</span>
             </span>
             <span className="text-center">{bowlerStats?.oversDisplay ?? '0.0'}</span>
             <span className="text-center">{bowlerStats?.runs ?? 0}</span>
@@ -610,6 +623,7 @@ export function LiveScorerScreen() {
               {bowlerStats?.economy.toFixed(1) ?? '0.0'}
             </span>
           </div>
+          {bouncerCount.limit > 0 && <p className="px-3 pb-2 text-xs" style={{ color: bouncerCount.limitReached ? '#555' : '#999' }}>Bouncers this over: {bouncerCount.count}/{bouncerCount.limit}{bouncerCount.limitReached ? ' (limit reached)' : ''}</p>}
         </Card>
 
         {/* Scoring buttons container */}
@@ -693,7 +707,7 @@ export function LiveScorerScreen() {
                 }}
                 className={`sheet-option ${disabled ? 'disabled' : 'btn-press'}`}
               >
-                <span className="font-medium" style={{ color: '#111' }}>{player.name}{player.id === match.joker?.playerId ? ' (J)' : ''}</span>
+                <span className="font-medium" style={{ color: '#111' }}><PlayerNameLabel player={player} jokerId={match.joker?.playerId} /></span>
                 <span className="text-xs" style={{ color: '#999' }}>
                   {oversText} · {stats?.runs ?? 0}r · {stats?.wickets ?? 0}w
                 </span>
@@ -735,11 +749,14 @@ export function LiveScorerScreen() {
           style={{ fontSize: '14px' }}
         >
           {remainingBatsmen.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}{p.id === match.joker?.playerId ? ' (J)' : ''}
-            </option>
+            <option key={p.id} value={p.id}>{playerNameWithRole(p, match.joker?.playerId)}</option>
           ))}
         </select>
+        {retireNewBatsman?.role && (
+          <p className="-mt-3 mb-3 text-[11px] text-gray-400">
+            {retireNewBatsman.name} - {roleLabels[retireNewBatsman.role]}
+          </p>
+        )}
 
         <Button fullWidth onClick={confirmRetire}>Confirm Switch</Button>
       </BottomSheet>
@@ -895,8 +912,13 @@ export function LiveScorerScreen() {
           <>
             <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>New batsman</p>
             <select value={newBatsmanId || remainingBatsmen[0]?.id} onChange={(e) => setNewBatsmanId(e.target.value)} className="w-full rounded-xl py-3 px-4 mb-4" style={{ fontSize: '14px' }}>
-              {remainingBatsmen.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === match.joker?.playerId ? ' (J)' : ''}</option>)}
+              {remainingBatsmen.map((p) => <option key={p.id} value={p.id}>{playerNameWithRole(p, match.joker?.playerId)}</option>)}
             </select>
+            {selectedNewBatsman?.role && (
+              <p className="-mt-3 mb-3 text-[11px] text-gray-400">
+                {selectedNewBatsman.name} - {roleLabels[selectedNewBatsman.role]}
+              </p>
+            )}
           </>
         )}
         <Button fullWidth variant="danger" onClick={confirmWicket}>Confirm Wicket</Button>

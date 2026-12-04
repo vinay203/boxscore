@@ -8,6 +8,12 @@ import { PageTransition } from './ui/PageTransition'
 import { StepIndicator } from './ui/StepIndicator'
 import { Stepper } from './ui/Stepper'
 import { findDuplicateTypedName, useMatchStore } from '../store/matchStore'
+import type { PlayerRole } from '../types'
+
+const roleChoices: (PlayerRole | null)[] = [null, 'batsman', 'bowler', 'allrounder', 'wicketkeeper']
+const roleShort: Record<PlayerRole, string> = {
+  batsman: 'Bat', bowler: 'Bowl', allrounder: 'AR', wicketkeeper: 'WK',
+}
 
 export function MatchSetupScreen() {
   const {
@@ -85,6 +91,7 @@ export function MatchSetupScreen() {
   const renderPlayerSetup = (teamNo: 1 | 2) => {
     const isTeam1 = teamNo === 1
     const teamPlayers = isTeam1 ? setupDraft.team1Players : setupDraft.team2Players
+    const teamRoles = isTeam1 ? setupDraft.team1Roles : setupDraft.team2Roles
     const captainIndex = isTeam1 ? setupDraft.team1CaptainIndex : setupDraft.team2CaptainIndex
     const duplicateName = isTeam1 ? duplicateTeam1Name : duplicateTeam2Name
     const namesAlreadyTyped = new Set([...setupDraft.team1Players, ...setupDraft.team2Players]
@@ -93,18 +100,25 @@ export function MatchSetupScreen() {
     const availablePlayers = [...playerPool]
       .filter((player) => !namesAlreadyTyped.has(player.name.trim().toLocaleLowerCase()))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-    const setTeamPlayers = (players: string[]) => updateSetupDraft(isTeam1
-      ? { team1Players: players }
-      : { team2Players: players })
+    const updateTeamSlots = (players: string[], roles: (PlayerRole | null)[]) => updateSetupDraft(isTeam1
+      ? { team1Players: players, team1Roles: roles }
+      : { team2Players: players, team2Roles: roles })
+    const setRole = (index: number, role: PlayerRole | null) => {
+      const roles = [...teamRoles]
+      roles[index] = role
+      updateSetupDraft(isTeam1 ? { team1Roles: roles } : { team2Roles: roles })
+    }
     const setCaptain = (index: number) => updateSetupDraft(isTeam1
       ? { team1CaptainIndex: captainIndex === index ? null : index }
       : { team2CaptainIndex: captainIndex === index ? null : index })
-    const addSavedPlayer = (name: string) => {
+    const addSavedPlayer = (player: (typeof playerPool)[number]) => {
       const emptyIndex = teamPlayers.findIndex((player) => !player.trim())
       if (emptyIndex < 0) return
       const next = [...teamPlayers]
-      next[emptyIndex] = name
-      setTeamPlayers(next)
+      next[emptyIndex] = player.name
+      const nextRoles = [...teamRoles]
+      nextRoles[emptyIndex] = player.role ?? null
+      updateTeamSlots(next, nextRoles)
     }
 
     return (
@@ -126,7 +140,7 @@ export function MatchSetupScreen() {
             <p className="text-xs text-gray-500 mb-1.5">Saved players</p>
             <div className="flex gap-2 overflow-x-auto pb-1">
               {availablePlayers.map((player) => (
-                <button key={player.id} type="button" onClick={() => addSavedPlayer(player.name)} className="toss-btn whitespace-nowrap" style={{ padding: '7px 10px', fontSize: '11px' }}>
+                <button key={player.id} type="button" onClick={() => addSavedPlayer(player)} className="toss-btn whitespace-nowrap" style={{ padding: '7px 10px', fontSize: '11px' }}>
                   {player.name}
                 </button>
               ))}
@@ -135,23 +149,36 @@ export function MatchSetupScreen() {
         )}
         <div className="mt-4 space-y-2">
           {teamPlayers.map((player, index) => (
-            <div key={index} className="flex items-center gap-2">
+            <div key={index} className="flex items-center gap-1.5">
               <div className="flex-1 min-w-0">
                 <Input placeholder={`Player ${index + 1}`} value={player} onChange={(event) => {
                   const next = [...teamPlayers]
                   next[index] = event.target.value
+                  const roles = [...teamRoles]
+                  if (!event.target.value.trim()) roles[index] = null
                   updateSetupDraft(isTeam1
-                    ? { team1Players: next, ...(captainIndex === index && !event.target.value.trim() ? { team1CaptainIndex: null } : {}) }
-                    : { team2Players: next, ...(captainIndex === index && !event.target.value.trim() ? { team2CaptainIndex: null } : {}) })
+                    ? { team1Players: next, team1Roles: roles, ...(captainIndex === index && !event.target.value.trim() ? { team1CaptainIndex: null } : {}) }
+                    : { team2Players: next, team2Roles: roles, ...(captainIndex === index && !event.target.value.trim() ? { team2CaptainIndex: null } : {}) })
                 }} />
               </div>
+              <button
+                type="button"
+                disabled={!player.trim()}
+                onClick={() => {
+                  const current = teamRoles[index] ?? null
+                  setRole(index, roleChoices[(roleChoices.indexOf(current) + 1) % roleChoices.length]!)
+                }}
+                aria-label={`Role: ${teamRoles[index] ? roleShort[teamRoles[index]!] : 'none'}`}
+                className="toss-btn flex-shrink-0"
+                style={{ width: '48px', height: '32px', minWidth: '48px', padding: 0, fontSize: '10px', flex: '0 0 48px' }}
+              >{teamRoles[index] ? roleShort[teamRoles[index]!] : 'Role'}</button>
               <button
                 type="button"
                 disabled={!player.trim()}
                 onClick={() => setCaptain(index)}
                 aria-label={`Set ${player || `Player ${index + 1}`} as captain`}
                 className={`toss-btn ${captainIndex === index ? 'selected' : ''}`}
-                style={{ width: '30px', height: '30px', minWidth: '30px', padding: 0, borderRadius: '50%', fontSize: '11px' }}
+                style={{ width: '32px', height: '32px', minWidth: '32px', padding: 0, borderRadius: '50%', fontSize: '11px', flex: '0 0 32px' }}
               >C</button>
             </div>
           ))}
