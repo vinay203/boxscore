@@ -205,6 +205,8 @@ export function LiveScorerScreen() {
     setShowScorecard,
     recordDelivery,
     recordWicket,
+    recordPenalty,
+    recordDismissal,
     redoStack,
     redoLastBall,
     deleteEvent,
@@ -235,6 +237,15 @@ export function LiveScorerScreen() {
   const [newBatsmanId, setNewBatsmanId] = useState('')
   const [fielderId, setFielderId] = useState('')
   const [completedRuns, setCompletedRuns] = useState(0)
+  const [outEnd, setOutEnd] = useState<'strikerEnd' | 'nonStrikerEnd' | undefined>(undefined)
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false)
+  const [moreRunsOpen, setMoreRunsOpen] = useState(false)
+  const [moreRuns, setMoreRuns] = useState(5)
+  const [penaltyRuns, setPenaltyRuns] = useState(5)
+  const [dismissalKind, setDismissalKind] = useState<'retiredOut' | 'timedOut'>('retiredOut')
+  const [dismissalOutId, setDismissalOutId] = useState('')
+  const [dismissalNewId, setDismissalNewId] = useState('')
+  const [moreError, setMoreError] = useState('')
   const [selectedDelivery, setSelectedDelivery] = useState<'wide' | 'noBall' | null>(null)
   const [selectedBye, setSelectedBye] = useState<'bye' | 'legBye' | null>(null)
   const [bouncerSelected, setBouncerSelected] = useState(false)
@@ -439,6 +450,7 @@ export function LiveScorerScreen() {
     setNewBatsmanId(defaultNew)
     setFielderId('')
     setCompletedRuns(selectedBye ? 1 : 0)
+    setOutEnd(undefined)
     setWicketOpen(true)
   }
 
@@ -456,6 +468,7 @@ export function LiveScorerScreen() {
       delivery: pendingDelivery,
       bouncer: bouncerSelected,
       ...runOpts,
+      ...(['runOut', 'obstructingField'].includes(effectiveWicketType) && outEnd ? { outEnd } : {}),
       ...(['caught', 'stumped', 'runOut'].includes(effectiveWicketType) && fielderId ? { fielderId } : {}),
     })
     if (result.ok) {
@@ -638,6 +651,7 @@ export function LiveScorerScreen() {
               <button key={r} type="button" disabled={!enabledRuns.includes(r)} onClick={() => handleRun(r)} className={`run-button run-${r}`} aria-disabled={!enabledRuns.includes(r)}>{r}</button>
             ))}
           </div>
+          <div className="flex justify-center"><button type="button" className="action-btn" onClick={() => { setMoreRuns(5); setMoreRunsOpen(true) }}>More runs</button></div>
 
           <div className="flex flex-wrap justify-center gap-2" style={{ marginTop: '12px' }}>
             {(['wide', 'noBall', 'bye', 'legBye'] as ExtraType[]).map((type) => (
@@ -664,9 +678,10 @@ export function LiveScorerScreen() {
                 Redo
               </button>
             </div>
-            <button type="button" onClick={() => setConfirmEndInnings(true)} className="action-btn action-btn--end">
-              <Flag size={11} /> End Innings
-            </button>
+            <div className="flex items-center gap-1">
+              <button type="button" disabled={current.pendingBowlerSelection || current.pendingBatsmanSelection} onClick={() => { setMoreError(''); setDismissalOutId(strikerId); setDismissalNewId(remainingBatsmen[0]?.id ?? ''); setMoreActionsOpen(true) }} className="action-btn">More</button>
+              <button type="button" onClick={() => setConfirmEndInnings(true)} className="action-btn action-btn--end"><Flag size={11} /> End Innings</button>
+            </div>
           </div>
         </div>
       </PageTransition>
@@ -771,7 +786,7 @@ export function LiveScorerScreen() {
             <section key={over} className="mb-3">
               <p className="section-label mb-1">Over {over + 1}</p>
               {entries.map(({ event, ball, index }) => {
-                const deletable = event.type === 'ball' || event.type === 'swapEnds' || event.type === 'retiredHurt'
+                const deletable = event.type === 'ball' || event.type === 'swapEnds' || event.type === 'retiredHurt' || event.type === 'penalty' || event.type === 'dismissal'
                 let rowLabel = ''
                 if (event.type === 'openers') {
                   rowLabel = `Openers: ${getPlayerById(battingTeam, event.strikerId)?.name ?? event.strikerId} / ${getPlayerById(battingTeam, event.nonStrikerId)?.name ?? event.nonStrikerId}`
@@ -782,7 +797,9 @@ export function LiveScorerScreen() {
                 } else if (event.type === 'endInnings') {
                   rowLabel = 'Innings ended'
                 } else if (event.type === 'dismissal') {
-                  rowLabel = `${event.kind === 'retiredOut' ? 'Retired out' : 'Timed out'}: ${getPlayerById(battingTeam, event.outId)?.name ?? event.outId}`
+                  rowLabel = `${event.kind === 'retiredOut' ? 'Retired out' : 'Timed out'}: ${getPlayerById(battingTeam, event.outId)?.name ?? event.outId}${event.newBatterId ? ` - ${getPlayerById(battingTeam, event.newBatterId)?.name ?? event.newBatterId} comes in` : ''}`
+                } else if (event.type === 'penalty') {
+                  rowLabel = `Penalty runs: +${event.runs}`
                 }
                 const batterName = ball ? getPlayerById(battingTeam, ball.strikerId)?.name ?? ball.strikerId : ''
                 const bowlerName = ball ? getPlayerName(match, current?.bowlingTeamId ?? '', ball.bowlerId) : ''
@@ -908,6 +925,12 @@ export function LiveScorerScreen() {
             </div>
           </>
         )}
+        {['runOut', 'obstructingField'].includes(effectiveWicketType) && <>
+          <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out at</p>
+          <div className="flex flex-wrap gap-2 mb-4">
+            {[['Auto', undefined], ["Striker's end", 'strikerEnd'], ["Non-striker's end", 'nonStrikerEnd']].map(([label, value]) => <button key={label} type="button" onClick={() => setOutEnd(value as 'strikerEnd' | 'nonStrikerEnd' | undefined)} className={`toss-btn ${outEnd === value ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>{label}</button>)}
+          </div>
+        </>}
         {remainingBatsmen.length > 0 && (
           <>
             <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>New batsman</p>
@@ -922,6 +945,19 @@ export function LiveScorerScreen() {
           </>
         )}
         <Button fullWidth variant="danger" onClick={confirmWicket}>Confirm Wicket</Button>
+      </BottomSheet>
+
+      <BottomSheet open={moreRunsOpen} onClose={() => setMoreRunsOpen(false)} title="More runs">
+        <p className="text-sm mb-2" style={{ color: '#777' }}>{fullModifierCaption || 'Runs off the bat'}</p>
+        <div className="flex items-center justify-center gap-5 mb-4"><button type="button" className="toss-btn" onClick={() => setMoreRuns((value) => Math.max(selectedBye ? 1 : 0, value - 1))}>−</button><strong className="text-xl">{moreRuns}</strong><button type="button" className="toss-btn" onClick={() => setMoreRuns((value) => Math.min(12, value + 1))}>+</button></div>
+        <Button fullWidth onClick={() => { handleRun(moreRuns); setMoreRunsOpen(false) }}>Confirm</Button>
+      </BottomSheet>
+      <BottomSheet open={moreActionsOpen} onClose={() => setMoreActionsOpen(false)} title="More actions">
+        <div className="space-y-5">
+          <section><p className="text-sm font-medium mb-2">Penalty runs</p><p className="text-xs text-gray-500 mb-2">Adds to the batting team total and extras.</p><div className="flex items-center justify-center gap-5 mb-3"><button type="button" className="toss-btn" onClick={() => setPenaltyRuns((value) => Math.max(1, value - 1))}>−</button><strong>{penaltyRuns}</strong><button type="button" className="toss-btn" onClick={() => setPenaltyRuns((value) => Math.min(20, value + 1))}>+</button></div><Button fullWidth onClick={() => { const result = recordPenalty(penaltyRuns); if (result.ok) setMoreActionsOpen(false); else setMoreError(result.error ?? 'Could not record penalty') }}>Record Penalty</Button></section>
+          <section><div className="flex gap-2 mb-3"><button type="button" className={`toss-btn ${dismissalKind === 'retiredOut' ? 'selected' : ''}`} onClick={() => setDismissalKind('retiredOut')}>Retired out</button><button type="button" className={`toss-btn ${dismissalKind === 'timedOut' ? 'selected' : ''}`} onClick={() => setDismissalKind('timedOut')}>Timed out</button></div><p className="text-sm font-medium mb-2">Out batter</p><div className="flex flex-wrap gap-2 mb-3">{[strikerId, nonStrikerId].map((id) => <button key={id} type="button" className={`toss-btn ${dismissalOutId === id ? 'selected' : ''}`} onClick={() => setDismissalOutId(id)}>{getPlayerById(battingTeam, id)?.name ?? id}</button>)}</div><p className="text-sm font-medium mb-2">New batter</p><select className="w-full rounded-xl py-3 px-4 mb-3" value={dismissalNewId || remainingBatsmen[0]?.id || ''} onChange={(event) => setDismissalNewId(event.target.value)}><option value="">No replacement</option>{remainingBatsmen.map((player) => <option key={player.id} value={player.id}>{playerNameWithRole(player, match.joker?.playerId)}</option>)}</select><Button fullWidth variant="danger" onClick={() => { const result = recordDismissal(dismissalKind, dismissalOutId || strikerId, dismissalNewId || remainingBatsmen[0]?.id || ''); if (result.ok) setMoreActionsOpen(false); else setMoreError(result.error ?? 'Could not record dismissal') }}>Confirm Dismissal</Button></section>
+          {moreError && <p className="text-sm text-red-600">{moreError}</p>}
+        </div>
       </BottomSheet>
 
       {/* End innings confirmation */}

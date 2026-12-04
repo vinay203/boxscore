@@ -89,6 +89,7 @@ function usableInnings(innings: unknown, teamIds: Set<string>): innings is Innin
     if (event.type === 'openers') return typeof event.strikerId !== 'string' || typeof event.nonStrikerId !== 'string'
     if (event.type === 'retiredHurt') return typeof event.batterId !== 'string'
     if (event.type === 'dismissal') return typeof event.outId !== 'string' || typeof event.kind !== 'string'
+    if (event.type === 'penalty') return typeof event.runs !== 'number' || !Number.isFinite(event.runs)
     return !['swapEnds', 'endInnings'].includes(event.type)
   })) return false
   return true

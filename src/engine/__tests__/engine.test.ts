@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { allowedWicketKinds, deriveInnings } from '../deriveInnings'
 import { getResultText } from '../result'
 import { buildBallFromEditor } from '../ballEditor'
+import { validateBallInput } from '../validation'
 import { isPlayerInvolved } from '../playerInvolvement'
 import { defaultRules, type InningsContext, type InningsEvent, type WicketKind } from '../types'
 
@@ -101,6 +102,35 @@ describe('Cricket Scoring Engine (pure TypeScript)', () => {
         expect(allowedWicketKinds(delivery, freeHit, true)).toEqual(['runOut', 'obstructingField'])
       }
     }
+  })
+
+  it('penalty runs affect only team runs and extras and stop the chase at target', () => {
+    const events: InningsEvent[] = [
+      { id: 'open', type: 'openers', strikerId: 'b1', nonStrikerId: 'b2' },
+      { id: 'pen', type: 'penalty', runs: 5 },
+    ]
+    const derived = deriveInnings(events, makeCtx({ target: 5 }))
+    expect(derived.score).toMatchObject({ runs: 5, wickets: 0, legalBalls: 0, extras: { penalty: 5, total: 5 } })
+    expect(derived.balls).toHaveLength(0)
+    expect(derived.batting.b1).toMatchObject({ runs: 0, balls: 0, status: 'batting' })
+    expect(derived.bowling).toEqual({})
+    expect(derived.isComplete).toBe(true)
+    expect(deriveInnings([...events.slice(0, 1), { id: 'zero', type: 'penalty', runs: 0 }], makeCtx()).errors).toContain("Penalty event 'zero' must be between 1 and 20 runs")
+    expect(deriveInnings([...events, { id: 'bad', type: 'penalty', runs: 21 }], makeCtx()).errors).toContain("Penalty event 'bad' must be between 1 and 20 runs")
+  })
+
+  it('run-out outEnd replaces the selected end and skips odd-run crossing', () => {
+    const derived = deriveInnings([
+      { id: 'open', type: 'openers', strikerId: 'b1', nonStrikerId: 'b2' },
+      { id: 'w', type: 'ball', bowlerId: 'bw1', delivery: 'legal', batRuns: 1, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0,
+        wicket: { kind: 'runOut', outId: 'b1', newBatterId: 'b3', outEnd: 'nonStrikerEnd' } },
+    ], makeCtx())
+    expect(derived.strikerId).toBe('b2')
+    expect(derived.nonStrikerId).toBe('b3')
+    expect(derived.errors).toEqual([])
+    expect(validateBallInput({ delivery: 'legal', wicket: { kind: 'caught', outId: 'b1', outEnd: 'strikerEnd' } }, {
+      strikerId: 'b1', nonStrikerId: 'b2', isFreeHit: false,
+    })).toBe('Run out end is only for run-outs')
   })
 
   // Test 1

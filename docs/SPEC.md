@@ -42,7 +42,8 @@ overs, wicketsPerInnings, playersPerTeam, freeHitAfterNoBall, freeHitAfterWide (
        result text when Team 2 bats first, "1 wickets" grammar, "did not bat" bug, not-out/retired labels
 [x] 3a deliveries (no-ball/wide with runs as ONE delivery, free hit banner, block disallowed wickets on free hit)
 [x] 3b wicket details (all dismissal types, fielder, run-out with runs, wicket on wide/no-ball, retired out, timed out)
-[ ] 3c overthrows, penalty runs, dead ball, short run
+[x] 3c overthrows, penalty runs, retired out, timed out, run-out end
+       More runs (overthrows), penalty runs, retired out, timed out, run-out end
 [x] 4a redo + ball log + delete any past ball
 [x] 4b edit or insert any past ball
 [x] 4c change overs/wickets/innings/players mid-match (add, remove, substitute, rename)

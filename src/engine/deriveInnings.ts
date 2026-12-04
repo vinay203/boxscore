@@ -67,6 +67,7 @@ export function deriveInnings(
     noBalls: 0,
     byes: 0,
     legByes: 0,
+    penalty: 0,
     total: 0,
   }
 
@@ -250,6 +251,18 @@ export function deriveInnings(
       continue
     }
 
+    if (ev.type === 'penalty') {
+      if (!Number.isInteger(ev.runs) || ev.runs < 1 || ev.runs > 20) {
+        errors.push(`Penalty event '${ev.id}' must be between 1 and 20 runs`)
+        continue
+      }
+      runsTotal += ev.runs
+      extras.penalty += ev.runs
+      extras.total = extras.wides + extras.noBalls + extras.byes + extras.legByes + extras.penalty
+      checkCompletion()
+      continue
+    }
+
     if (ev.type === 'retiredHurt') {
       const bStats = getOrCreateBatting(ev.batterId)
       bStats.status = 'retiredHurt'
@@ -282,6 +295,17 @@ export function deriveInnings(
     }
 
     if (ev.type === 'dismissal') {
+      const outIsAtCrease = ev.outId === strikerId || ev.outId === nonStrikerId
+      if (!outIsAtCrease) {
+        errors.push(`Dismissed player '${ev.outId}' is not currently batting`)
+        continue
+      }
+      const otherBatter = ev.outId === strikerId ? nonStrikerId : strikerId
+      const invalidDismissalIncoming = !!ev.newBatterId && (
+        !ctx.battingPlayerIds.includes(ev.newBatterId) || ev.newBatterId === otherBatter ||
+        ev.newBatterId === ev.outId || invalidIncomingBatter(ev.newBatterId)
+      )
+      if (invalidDismissalIncoming) errors.push('batter cannot come in')
       wicketsTotal += 1
       const bStats = getOrCreateBatting(ev.outId)
       bStats.status = 'out'
@@ -296,7 +320,7 @@ export function deriveInnings(
       currentPartnership = { runs: 0, balls: 0 }
 
       if (ev.outId === strikerId) {
-        const invalidReplacement = invalidIncomingBatter(ev.newBatterId)
+        const invalidReplacement = invalidDismissalIncoming
         if (ev.newBatterId && !invalidReplacement) {
           strikerId = ev.newBatterId
           setBattingStatus(ev.newBatterId)
@@ -306,7 +330,7 @@ export function deriveInnings(
           needsNewBatter = true
         }
       } else if (ev.outId === nonStrikerId) {
-        const invalidReplacement = invalidIncomingBatter(ev.newBatterId)
+        const invalidReplacement = invalidDismissalIncoming
         if (ev.newBatterId && !invalidReplacement) {
           nonStrikerId = ev.newBatterId
           setBattingStatus(ev.newBatterId)
@@ -315,8 +339,6 @@ export function deriveInnings(
           nonStrikerId = null
           needsNewBatter = true
         }
-      } else {
-        errors.push(`Dismissed player '${ev.outId}' is not currently batting`)
       }
 
       checkCompletion()
@@ -464,7 +486,7 @@ export function deriveInnings(
       if (isNoBall) extras.noBalls += noBallPenaltyRuns
       if (ev.byeRuns > 0) extras.byes += ev.byeRuns
       if (ev.legByeRuns > 0) extras.legByes += ev.legByeRuns
-      extras.total = extras.wides + extras.noBalls + extras.byes + extras.legByes
+      extras.total = extras.wides + extras.noBalls + extras.byes + extras.legByes + extras.penalty
 
       // Update striker batting stats
       if (currentStrikerId) {
@@ -508,7 +530,7 @@ export function deriveInnings(
       // batRuns + byeRuns + legByeRuns + wideExtraRuns
       const runsPhysicallyRun =
         ev.batRuns + ev.byeRuns + ev.legByeRuns + ev.wideExtraRuns
-      if (runsPhysicallyRun % 2 === 1) {
+      if (!validWicket?.outEnd && runsPhysicallyRun % 2 === 1) {
         const temp: string | null = strikerId
         strikerId = nonStrikerId
         nonStrikerId = temp
@@ -544,7 +566,16 @@ export function deriveInnings(
           incomingId === strikerId || incomingId === nonStrikerId || invalidByRule
         )
         if (invalidIncoming) errors.push('batter cannot come in')
-        if (validWicket.outId === strikerId) {
+        if (validWicket.outEnd) {
+          const dismissedAtStart = validWicket.outId === currentStrikerId || validWicket.outId === currentNonStrikerId
+          if (!dismissedAtStart) errors.push(`Dismissed batter '${validWicket.outId}' is neither current striker nor non-striker`)
+          const incomingEndIsStriker = validWicket.outEnd === 'strikerEnd'
+          const survivor = validWicket.outId === currentStrikerId ? currentNonStrikerId : currentStrikerId
+          strikerId = incomingEndIsStriker ? (incomingId && !invalidIncoming ? incomingId : null) : survivor || null
+          nonStrikerId = incomingEndIsStriker ? survivor || null : (incomingId && !invalidIncoming ? incomingId : null)
+          if (incomingId && !invalidIncoming) setBattingStatus(incomingId)
+          needsNewBatter = !incomingId || invalidIncoming
+        } else if (validWicket.outId === strikerId) {
           if (incomingId && !invalidIncoming) {
             strikerId = incomingId
             setBattingStatus(incomingId)

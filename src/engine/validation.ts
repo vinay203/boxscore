@@ -39,6 +39,9 @@ export function validateBallInput(
 
   const wicket = ball.wicket
   if (!wicket) return null
+  if (wicket.outEnd && !['runOut', 'obstructingField'].includes(wicket.kind)) {
+    return 'Run out end is only for run-outs'
+  }
   const withByes = (ball.byeRuns ?? 0) > 0 || (ball.legByeRuns ?? 0) > 0
   if (!allowedWicketKinds(ball.delivery, context.isFreeHit, withByes).includes(wicket.kind)) {
     return `Wicket '${wicket.kind}' is not allowed on this delivery`

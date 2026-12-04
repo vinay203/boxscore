@@ -329,4 +329,16 @@ describe('stats engine', () => {
     const fieldA = makeStat('A', { fielding: { catches: 1, stumpings: 0, runOuts: 0 } })
     expect(sortFielding([fieldB, fieldA]).map((item) => item.name)).toEqual(['A', 'B'])
   })
+  it('counts matches whose event logs contain penalty and dismissal events', () => {
+    const batters = [player('a1', 'A1'), player('a2', 'A2'), player('a3', 'A3')]
+    const bowlers = [player('b1', 'B1'), player('b2', 'B2'), player('b3', 'B3')]
+    const matchData = match(batters, bowlers, { overs: 2 })
+    const innings = [inn('t1', 't2', 'a1', 'a2', [
+      { id: 'pen', type: 'penalty', runs: 5 },
+      { id: 'dismiss', type: 'dismissal', kind: 'timedOut', outId: 'a1', newBatterId: 'a3' },
+    ])]
+    const result = buildStats([entry('penalty-dismissal', '2026-12-04T12:00:00Z', matchData, innings)], [])
+    expect(result.players.find((candidate) => candidate.name === 'A1')?.matches).toBe(1)
+    expect(result.players.find((candidate) => candidate.name === 'A1')?.batting).toMatchObject({ innings: 1, runs: 0, notOuts: 0 })
+  })
 })

@@ -50,6 +50,7 @@ export interface Wicket {
   outId: string
   fielderId?: string
   newBatterId?: string
+  outEnd?: 'strikerEnd' | 'nonStrikerEnd'
 }
 
 export type InningsEvent =
@@ -67,6 +68,7 @@ export type InningsEvent =
       wicket?: Wicket
     }
   | { id: string; type: 'swapEnds' }
+  | { id: string; type: 'penalty'; runs: number }
   | { id: string; type: 'retiredHurt'; batterId: string; replacementId?: string }
   | {
       id: string
@@ -117,6 +119,7 @@ export interface ExtrasBreakdown {
   noBalls: number
   byes: number
   legByes: number
+  penalty: number
   total: number
 }
 

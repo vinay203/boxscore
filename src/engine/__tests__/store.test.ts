@@ -1311,4 +1311,25 @@ describe('Store & Engine Integration (Task 4)', () => {
     expect(derived.balls).toHaveLength(3)
     expect(() => getInningsSummary(mockMatch, [migrated], 0)).not.toThrow()
   })
+  it('records, undoes, redoes, and deletes penalty and dismissal events', () => {
+    setupTestMatch()
+    const store = useMatchStore.getState()
+    const match = store.match!
+    store.selectOpeningBatsmen(match.team1.players[0]!.id, match.team1.players[1]!.id)
+    store.selectBowler(match.team2.players[0]!.id)
+    expect(store.recordPenalty(5).ok).toBe(true)
+    let derived = deriveForInnings(match, useMatchStore.getState().innings, 0)
+    expect(derived.score).toMatchObject({ runs: 5, legalBalls: 0, extras: { penalty: 5 } })
+    const outId = match.team1.players[0]!.id
+    const incoming = match.team1.players[2]!.id
+    expect(useMatchStore.getState().recordDismissal('retiredOut', outId, incoming).ok).toBe(true)
+    derived = deriveForInnings(match, useMatchStore.getState().innings, 0)
+    expect(derived.score.wickets).toBe(1)
+    expect(derived.batting[outId]?.dismissalText).toBe('retired out')
+    expect(useMatchStore.getState().deleteEvent(useMatchStore.getState().innings[0]!.events!.at(-1)!.id).ok).toBe(true)
+    useMatchStore.getState().undoLastBall()
+    expect(deriveForInnings(match, useMatchStore.getState().innings, 0).score.runs).toBe(0)
+    useMatchStore.getState().redoLastBall()
+    expect(deriveForInnings(match, useMatchStore.getState().innings, 0).score.runs).toBe(5)
+  })
 })

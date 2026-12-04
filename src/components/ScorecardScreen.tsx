@@ -109,7 +109,7 @@ export function ScorecardScreen({
               </p>
             )}
             <p className="px-3 py-2 text-xs" style={{ color: '#999', borderTop: '1px solid #F0F0F0' }}>
-              Extras: {summary.extras.total} (w {summary.extras.wides}, nb {summary.extras.noBalls}, b {summary.extras.byes}, lb {summary.extras.legByes})
+              Extras: {summary.extras.total} (w {summary.extras.wides}, nb {summary.extras.noBalls}, b {summary.extras.byes}, lb {summary.extras.legByes}{summary.extras.penalty > 0 ? `, pen ${summary.extras.penalty}` : ''})
             </p>
             {summary.fallOfWickets.length > 0 && (
               <p className="px-3 py-2 text-xs" style={{ color: '#999', borderTop: '1px solid #F0F0F0' }}>

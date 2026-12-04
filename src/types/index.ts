@@ -125,6 +125,7 @@ export interface ExtrasBreakdown {
   noBalls: number
   byes: number
   legByes: number
+  penalty: number
   total: number
 }
 

@@ -13,7 +13,7 @@ import {
   syncInnings,
 } from '../engine'
 import type { BallInput, BallValidationContext } from '../engine/validation'
-import type { DeliveryKind, InningsEvent } from '../engine/types'
+import type { DeliveryKind, InningsEvent, Wicket } from '../engine/types'
 import type {
   CompletedMatchSummary,
   ExtraType,
@@ -151,8 +151,11 @@ interface AppStore extends MatchState {
       legByeRuns?: number
       wideExtraRuns?: number
       bouncer?: boolean
+      outEnd?: Wicket['outEnd']
     },
   ) => EventActionResult
+  recordPenalty: (runs: number) => EventActionResult
+  recordDismissal: (kind: 'retiredOut' | 'timedOut', outBatsmanId: string, newBatsmanId: string) => EventActionResult
   selectBowler: (bowlerId: string) => EventActionResult
   cancelBowlerSelection: () => void
   selectOpeningBatsmen: (strikerId: string, nonStrikerId: string) => EventActionResult
@@ -1002,6 +1005,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       outId: outBatsmanId,
       newBatterId: newBatsmanId || undefined,
       fielderId: opts.fielderId,
+      outEnd: opts.outEnd,
     }
     const validationError = validateBallInput({ ...deliveryInput, wicket }, {
       strikerId: currentDerived.strikerId,
@@ -1057,6 +1061,55 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       get().finishMatch()
     }
     return { ok: true, ...(notice ? { notice } : {}) }
+  },
+
+  recordPenalty: (runs) => {
+    const state = get()
+    const { match, innings, currentInningsIndex } = state
+    if (!match || state.matchStatus !== 'live') return { ok: false, error: 'No live match' }
+    if (!Number.isInteger(runs) || runs < 1 || runs > 20) return { ok: false, error: 'Penalty runs must be between 1 and 20' }
+    const current = innings[currentInningsIndex]
+    if (!current || current.status === 'complete') return { ok: false, error: 'Innings is complete' }
+    const event: InningsEvent = { id: generateId(), type: 'penalty', runs }
+    const updatedCurrent = { ...current, events: [...(current.events ?? []), event] }
+    const nextInnings = [...innings]
+    nextInnings[currentInningsIndex] = syncInnings(updatedCurrent, match, innings, currentInningsIndex)
+    const derived = deriveForInnings(match, nextInnings, currentInningsIndex)
+    const matchStatus: MatchStatus = derived.isComplete
+      ? currentInningsIndex === 0 ? 'innings_break' : 'complete'
+      : 'live'
+    const newState: MatchState = { match, innings: nextInnings, currentInningsIndex, matchStatus }
+    persist(newState)
+    set({ ...newState, redoStack: [] })
+    if (matchStatus === 'complete') get().finishMatch()
+    return { ok: true }
+  },
+
+  recordDismissal: (kind, outBatsmanId, newBatsmanId) => {
+    const state = get()
+    const { match, innings, currentInningsIndex } = state
+    if (!match || state.matchStatus !== 'live') return { ok: false, error: 'No live match' }
+    const current = innings[currentInningsIndex]
+    if (!current || current.status === 'complete') return { ok: false, error: 'Innings is complete' }
+    const before = deriveForInnings(match, innings, currentInningsIndex)
+    if (outBatsmanId !== before.strikerId && outBatsmanId !== before.nonStrikerId) return { ok: false, error: 'Dismissed batter must be at the crease' }
+    const event: InningsEvent = { id: generateId(), type: 'dismissal', kind, outId: outBatsmanId, ...(newBatsmanId ? { newBatterId: newBatsmanId } : {}) }
+    const candidateEvents = [...(current.events ?? []), event]
+    const candidateInnings = [...innings]
+    candidateInnings[currentInningsIndex] = { ...current, events: candidateEvents }
+    const after = deriveForInnings(match, candidateInnings, currentInningsIndex)
+    if (after.errors.length > before.errors.length) return { ok: false, error: after.errors.find((error) => !before.errors.includes(error)) ?? 'Invalid dismissal' }
+    const synced = syncInnings(candidateInnings[currentInningsIndex]!, match, innings, currentInningsIndex)
+    candidateInnings[currentInningsIndex] = synced
+    const derived = deriveForInnings(match, candidateInnings, currentInningsIndex)
+    const matchStatus: MatchStatus = derived.isComplete
+      ? currentInningsIndex === 0 ? 'innings_break' : 'complete'
+      : 'live'
+    const newState: MatchState = { match, innings: candidateInnings, currentInningsIndex, matchStatus }
+    persist(newState)
+    set({ ...newState, redoStack: [] })
+    if (matchStatus === 'complete') get().finishMatch()
+    return { ok: true }
   },
 
   selectBowler: (bowlerId) => {
@@ -1669,7 +1722,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     const event = events[eventIndex]
     if (event.type === 'openers') return { ok: false, error: 'Openers cannot be deleted' }
     if (event.type === 'endInnings') return { ok: false, error: 'Innings end cannot be deleted' }
-    if (event.type !== 'ball' && event.type !== 'swapEnds' && event.type !== 'retiredHurt') {
+    if (event.type !== 'ball' && event.type !== 'swapEnds' && event.type !== 'retiredHurt' && event.type !== 'penalty' && event.type !== 'dismissal') {
       return { ok: false, error: 'This event cannot be deleted' }
     }
 
