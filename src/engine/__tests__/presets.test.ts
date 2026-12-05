@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { defaultRules, deriveInnings, detectPreset, RULE_PRESETS, rulesFromMatch } from '../index'
+import { defaultRules, deriveInnings, detectPreset, getMaxWickets, RULE_PRESETS, rulesFromMatch } from '../index'
 import { useMatchStore } from '../../store/matchStore'
 import { loadCurrentMatch } from '../../store/persistence'
 import { buildBackup } from '../../store/backup'
@@ -44,6 +44,31 @@ describe('rule presets and configurable delivery rules', () => {
     expect(detectPreset(RULE_PRESETS.standard)).toBe('standard')
     expect(detectPreset(RULE_PRESETS.gully)).toBe('gully')
     expect(detectPreset({ ...RULE_PRESETS.standard, wideRuns: 2 })).toBe('custom')
+  })
+
+  it('uses the last-man wicket limit and allows the lone survivor to finish the innings', () => {
+    expect(getMaxWickets({ ...defaultRules, wicketsPerInnings: 9 }, 4)).toBe(3)
+    expect(getMaxWickets({ ...defaultRules, wicketsPerInnings: 9, lastManStands: true }, 4)).toBe(4)
+    expect(getMaxWickets({ ...defaultRules, wicketsPerInnings: 9, jokerCanBat: false, jokerId: 'a4', lastManStands: true }, 4)).toBe(3)
+    expect(getMaxWickets({ ...defaultRules, wicketsPerInnings: 2, lastManStands: true }, 4)).toBe(2)
+    expect(getMaxWickets({ ...defaultRules, wicketsPerInnings: 0, lastManStands: true }, 0)).toBe(1)
+
+    const rules = { ...defaultRules, overs: 5, wicketsPerInnings: 4, lastManStands: true }
+    const ctx = { rules, battingPlayerIds: ['a1', 'a2', 'a3', 'a4'], players: Object.fromEntries(['a1', 'a2', 'a3', 'a4', 'b1'].map((id) => [id, { name: id }])) }
+    const events: InningsEvent[] = [
+      { id: 'o', type: 'openers', strikerId: 'a1', nonStrikerId: 'a2' },
+      { id: 'w1', type: 'ball', bowlerId: 'b1', delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: 'a1', newBatterId: 'a3' } },
+      { id: 'w2', type: 'ball', bowlerId: 'b1', delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: 'a3', newBatterId: 'a4' } },
+      { id: 'w3', type: 'ball', bowlerId: 'b1', delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: 'a4' } },
+    ]
+    const lone = deriveInnings(events, ctx)
+    expect(lone).toMatchObject({ isComplete: false, needsNewBatter: false, strikerId: 'a2', nonStrikerId: null, errors: [] })
+    events.push({ id: 'lone-run', type: 'ball', bowlerId: 'b1', delivery: 'legal', batRuns: 1, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0 })
+    const afterLoneRun = deriveInnings(events, ctx)
+    expect(afterLoneRun.balls.at(-1)?.nonStrikerId).toBe('')
+    expect(afterLoneRun).toMatchObject({ strikerId: 'a2', nonStrikerId: null, batting: { a2: { runs: 1 } } })
+    events.push({ id: 'w4', type: 'ball', bowlerId: 'b1', delivery: 'legal', batRuns: 0, byeRuns: 0, legByeRuns: 0, wideExtraRuns: 0, wicket: { kind: 'bowled', outId: 'a2' } })
+    expect(deriveInnings(events, ctx)).toMatchObject({ isComplete: true, completeReason: 'allOut', score: { wickets: 4 } })
   })
 
   it('uses legacy defaults when rule fields are absent', () => {

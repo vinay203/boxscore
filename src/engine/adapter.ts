@@ -29,6 +29,7 @@ export function rulesFromMatch(match: Match): MatchRules {
     bouncersPerOver: match.rules?.bouncersPerOver ?? defaultRules.bouncersPerOver,
     bouncerOverLimitIsNoBall: match.rules?.bouncerOverLimitIsNoBall ?? defaultRules.bouncerOverLimitIsNoBall,
     maxOversPerBowler: match.rules?.maxOversPerBowler ?? defaultRules.maxOversPerBowler,
+    lastManStands: match.rules?.lastManStands ?? defaultRules.lastManStands,
   }
 }
 

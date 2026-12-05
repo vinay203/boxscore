@@ -82,6 +82,7 @@ export interface Match {
 }
 
 export interface MatchExtraRules {
+  lastManStands?: boolean
   freeHitAfterNoBall?: boolean
   freeHitAfterWide?: boolean
   wideRuns?: number

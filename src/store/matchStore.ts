@@ -69,6 +69,7 @@ interface SetupDraft {
   freeHitAfterWide: boolean
   wideRuns: number
   noBallRuns: number
+  lastManStands: boolean
   bouncersPerOver: number
   bouncerOverLimitIsNoBall: boolean
   maxOversPerBowler: number
@@ -166,7 +167,7 @@ interface AppStore extends MatchState {
   cancelBowlerSelection: () => void
   selectOpeningBatsmen: (strikerId: string, nonStrikerId: string) => EventActionResult
   cancelBatsmanSelection: () => void
-  retireBatsman: (isStriker: boolean, newBatsmanId: string) => EventActionResult | void
+  retireBatsman: (isStriker: boolean, newBatsmanId: string) => EventActionResult
   updateLiveMatchNames: (
     team1Name: string,
     team1Players: string[],
@@ -182,14 +183,14 @@ interface AppStore extends MatchState {
   editOpeners: (strikerId: string, nonStrikerId: string) => EventActionResult
   startSecondInnings: () => void
   finishMatch: () => void
-  swapBatsmen: () => void
+  swapBatsmen: () => EventActionResult
   endInningsEarly: () => void
   changeBowlerRequest: () => void
   addPlayer: (teamId: string, name: string) => EventActionResult
   removePlayer: (teamId: string, playerId: string) => EventActionResult
   updateMatchSettings: (settings: { overs?: number; wicketLimit?: number }) => EventActionResult
   updateJokerSettings: (settings: { canBat?: boolean; canBowl?: boolean }) => EventActionResult
-  updateMatchRules: (settings: { freeHitAfterNoBall?: boolean; freeHitAfterWide?: boolean; wideRuns?: number; noBallRuns?: number; bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean; maxOversPerBowler?: number }) => EventActionResult
+  updateMatchRules: (settings: { freeHitAfterNoBall?: boolean; freeHitAfterWide?: boolean; wideRuns?: number; noBallRuns?: number; lastManStands?: boolean; bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean; maxOversPerBowler?: number }) => EventActionResult
   applyPresetToMatch: (name: 'standard' | 'gully') => EventActionResult
   setJoker: (name: string, canBat: boolean, canBowl: boolean) => EventActionResult
   removeJoker: () => EventActionResult
@@ -217,6 +218,7 @@ const defaultDraft = (): SetupDraft => ({
   freeHitAfterWide: false,
   wideRuns: 1,
   noBallRuns: 1,
+  lastManStands: false,
   bouncersPerOver: 2,
   bouncerOverLimitIsNoBall: false,
   maxOversPerBowler: 0,
@@ -858,6 +860,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
         freeHitAfterWide: setupDraft.freeHitAfterWide,
         wideRuns: setupDraft.wideRuns,
         noBallRuns: setupDraft.noBallRuns,
+        lastManStands: setupDraft.lastManStands,
         bouncersPerOver: setupDraft.bouncersPerOver,
         bouncerOverLimitIsNoBall: setupDraft.bouncerOverLimitIsNoBall,
         maxOversPerBowler: setupDraft.maxOversPerBowler,
@@ -1277,12 +1280,15 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   retireBatsman: (isStriker, newBatsmanId) => {
     const state = get()
     const { match, innings, currentInningsIndex } = state
-    if (!match || state.matchStatus !== 'live') return
+    if (!match || state.matchStatus !== 'live') return { ok: false, error: 'No live match' }
+    const current = innings[currentInningsIndex]
+    const currentDerived = deriveForInnings(match, innings, currentInningsIndex)
+    if (match.rules?.lastManStands && !currentDerived.nonStrikerId && !currentDerived.needsNewBatter) {
+      return { ok: false, error: 'The last batter cannot retire' }
+    }
     if (newBatsmanId && newBatsmanId === match.joker?.playerId && !match.joker.canBat) {
       return { ok: false, error: 'Joker is not allowed to bat' }
     }
-
-    const current = innings[currentInningsIndex]
     const batterId = isStriker
       ? current.currentBatsmanIds[0]
       : current.currentBatsmanIds[1]
@@ -1327,6 +1333,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     if (matchStatus === 'complete') {
       get().finishMatch()
     }
+    return { ok: true }
   },
 
   updateLiveMatchNames: (t1Name, t1Players, t2Name, t2Players) => {
@@ -1563,6 +1570,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
         freeHitAfterWide: settings.freeHitAfterWide ?? state.match.rules?.freeHitAfterWide ?? false,
         wideRuns: settings.wideRuns ?? state.match.rules?.wideRuns ?? 1,
         noBallRuns: settings.noBallRuns ?? state.match.rules?.noBallRuns ?? 1,
+        lastManStands: settings.lastManStands ?? state.match.rules?.lastManStands ?? false,
         bouncersPerOver: settings.bouncersPerOver ?? state.match.rules?.bouncersPerOver ?? 2,
         bouncerOverLimitIsNoBall: settings.bouncerOverLimitIsNoBall ?? state.match.rules?.bouncerOverLimitIsNoBall ?? false,
         maxOversPerBowler: settings.maxOversPerBowler ?? state.match.rules?.maxOversPerBowler ?? 0,
@@ -1999,9 +2007,13 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   swapBatsmen: () => {
     const state = get()
     const { match, innings, currentInningsIndex } = state
-    if (!match || state.matchStatus !== 'live') return
+    if (!match || state.matchStatus !== 'live') return { ok: false, error: 'No live match' }
 
     const current = innings[currentInningsIndex]
+    const currentDerived = deriveForInnings(match, innings, currentInningsIndex)
+    if (match.rules?.lastManStands && !currentDerived.nonStrikerId && !currentDerived.needsNewBatter) {
+      return { ok: false, error: 'No partner to swap with' }
+    }
     const swapEvent: InningsEvent = {
       id: generateId(),
       type: 'swapEnds',
@@ -2040,6 +2052,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     if (matchStatus === 'complete') {
       get().finishMatch()
     }
+    return { ok: true }
   },
 
   endInningsEarly: () => {

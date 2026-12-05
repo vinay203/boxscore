@@ -10,6 +10,7 @@ export interface RulePreset {
   bouncersPerOver: number
   bouncerOverLimitIsNoBall: boolean
   maxOversPerBowler: number
+  lastManStands: boolean
 }
 
 export const RULE_PRESETS: Record<Exclude<RulePresetName, 'custom'>, RulePreset> = {
@@ -21,6 +22,7 @@ export const RULE_PRESETS: Record<Exclude<RulePresetName, 'custom'>, RulePreset>
     bouncersPerOver: 2,
     bouncerOverLimitIsNoBall: false,
     maxOversPerBowler: 0,
+    lastManStands: false,
   },
   gully: {
     freeHitAfterNoBall: false,
@@ -30,6 +32,7 @@ export const RULE_PRESETS: Record<Exclude<RulePresetName, 'custom'>, RulePreset>
     bouncersPerOver: 0,
     bouncerOverLimitIsNoBall: false,
     maxOversPerBowler: 0,
+    lastManStands: false,
   },
 }
 

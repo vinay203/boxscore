@@ -39,6 +39,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const [freeHitAfterWide, setFreeHitAfterWide] = useState(match.rules?.freeHitAfterWide ?? false)
   const [wideRuns, setWideRuns] = useState(match.rules?.wideRuns ?? 1)
   const [noBallRuns, setNoBallRuns] = useState(match.rules?.noBallRuns ?? 1)
+  const [lastManStands, setLastManStands] = useState(match.rules?.lastManStands ?? false)
   const [jokerName, setJokerName] = useState('')
   const [jokerCanBat, setJokerCanBat] = useState(match.joker?.canBat ?? true)
   const [jokerCanBowl, setJokerCanBowl] = useState(match.joker?.canBowl ?? true)
@@ -63,6 +64,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
     setFreeHitAfterWide(updated.rules?.freeHitAfterWide ?? false)
     setWideRuns(updated.rules?.wideRuns ?? 1)
     setNoBallRuns(updated.rules?.noBallRuns ?? 1)
+    setLastManStands(updated.rules?.lastManStands ?? false)
     setJokerName(updated.joker?.playerId
       ? updated.team1.players.find((player) => player.id === updated.joker?.playerId)?.name ?? ''
       : '')
@@ -98,7 +100,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
 
   const save = () => {
     applyNames()
-    const rules = { freeHitAfterNoBall, freeHitAfterWide, wideRuns, noBallRuns, bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler }
+    const rules = { freeHitAfterNoBall, freeHitAfterWide, wideRuns, noBallRuns, bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler, lastManStands }
     const preset = detectPreset(rules)
     const rulesResult = preset === 'custom' ? updateMatchRules(rules) : applyPresetToMatch(preset)
     if (!rulesResult.ok) {
@@ -185,7 +187,8 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
               ? { freeHitAfterNoBall: true, freeHitAfterWide: false, wideRuns: 1, noBallRuns: 1, bouncersPerOver: 2, bouncerOverLimitIsNoBall: false, maxOversPerBowler: 0 }
               : { freeHitAfterNoBall: false, freeHitAfterWide: false, wideRuns: 1, noBallRuns: 1, bouncersPerOver: 0, bouncerOverLimitIsNoBall: false, maxOversPerBowler: 0 }
             setFreeHitAfterNoBall(values.freeHitAfterNoBall); setFreeHitAfterWide(values.freeHitAfterWide); setWideRuns(values.wideRuns); setNoBallRuns(values.noBallRuns); setBouncersPerOver(values.bouncersPerOver); setBouncerOverLimitIsNoBall(values.bouncerOverLimitIsNoBall); setMaxOversPerBowler(Math.min(values.maxOversPerBowler, overs))
-          }} className={`toss-btn ${detectPreset({ freeHitAfterNoBall, freeHitAfterWide, wideRuns, noBallRuns, bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler }) === preset ? 'selected' : ''}`}>{preset[0]!.toUpperCase() + preset.slice(1)}</button>)}
+            setLastManStands(false)
+          }} className={`toss-btn ${detectPreset({ freeHitAfterNoBall, freeHitAfterWide, wideRuns, noBallRuns, bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler, lastManStands }) === preset ? 'selected' : ''}`}>{preset[0]!.toUpperCase() + preset.slice(1)}</button>)}
         </div>
         <p className="text-xs text-gray-400 mb-3">Standard = free hit after no-ball, 2 bouncers per over. Gully = relaxed: no free hit, no bouncer limit.</p>
         <Stepper label="Bouncers per over" value={bouncersPerOver} onChange={setBouncersPerOver} min={0} max={6} step={1} />
@@ -197,6 +200,8 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
         </div>
         <Stepper label="Runs for a wide" value={wideRuns} onChange={setWideRuns} min={0} max={2} step={1} />
         <Stepper label="Runs for a no-ball" value={noBallRuns} onChange={setNoBallRuns} min={0} max={2} step={1} />
+        <button type="button" onClick={() => setLastManStands((value) => !value)} className={`toss-btn mt-3 ${lastManStands ? 'selected-fill' : ''}`}>Last man stands</button>
+        <p className="text-xs text-gray-400 mt-1">The last batter keeps batting alone; the innings ends when everyone is out (set Wickets to the number of players)</p>
       </Card>
       {renderTeam(match.team1, 'Team 1', team1Name, setTeam1Name, team1Players, 1, addTeam1Name, setAddTeam1Name)}
       {renderTeam(match.team2, 'Team 2', team2Name, setTeam2Name, team2Players, 2, addTeam2Name, setAddTeam2Name)}

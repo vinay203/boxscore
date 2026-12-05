@@ -5,7 +5,8 @@ import type {
   Match,
   Player,
 } from '../types'
-import { deriveForInnings } from './adapter'
+import { deriveForInnings, rulesFromMatch } from './adapter'
+import { getMaxWickets } from './deriveInnings'
 import { getResultText } from './result'
 import type { BatterStatus, DerivedBall } from './types'
 
@@ -50,7 +51,7 @@ export interface InningsSummary {
   bowling: BowlingSummaryRow[]
   fallOfWickets: (FallOfWicket & { oversDisplay: string })[]
   didNotBat: string[]
-  remainingBatsmen: Player[]
+  remainingBatsmen: (Player & { status: 'didNotBat' | 'retiredHurt' })[]
 }
 
 export function formatScore(runs: number, wickets: number): string {
@@ -141,11 +142,11 @@ export function getInningsSummary(
     .filter((p) => (derived.batting[p.id]?.status ?? 'didNotBat') === 'didNotBat')
     .map((p) => p.name)
 
-  const remainingBatsmen = battingTeam.players.filter((p) => {
-    if (p.id === match.joker?.playerId && match.joker.canBat === false) return false
+  const remainingBatsmen = battingTeam.players.flatMap((p) => {
+    if (p.id === match.joker?.playerId && match.joker.canBat === false) return []
     const s = derived.batting[p.id]?.status ?? 'didNotBat'
-    return s === 'didNotBat' || s === 'retiredHurt'
-  })
+    return s === 'didNotBat' || s === 'retiredHurt' ? [{ ...p, status: s }] : []
+  }).sort((a, b) => Number(a.status === 'retiredHurt') - Number(b.status === 'retiredHurt'))
 
   return {
     runs: derived.score.runs,
@@ -181,10 +182,12 @@ export function getMatchResultFromState(
   const secondInningsRuns = d1.score.runs
   const secondInningsWicketsLost = d1.score.wickets
   const squadSize = secondTeam.players.length
-  const battableCount = secondTeam.players.filter((player) =>
-    match.joker?.canBat !== false || player.id !== match.joker?.playerId,
-  ).length
-  const wicketLimit = Math.min(match.wicketLimit, Math.max(1, Math.min(squadSize, battableCount) - 1))
+  const wicketLimit = getMaxWickets(
+    rulesFromMatch(match),
+    squadSize,
+    match.joker?.canBat ?? true,
+    secondTeam.players.some((player) => player.id === match.joker?.playerId),
+  )
   const legalBallsLeft = Math.max(0, match.overs * 6 - d1.score.legalBalls)
 
   const text = getResultText(

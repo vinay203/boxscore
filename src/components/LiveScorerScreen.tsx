@@ -46,12 +46,14 @@ const roleLabels: Record<PlayerRole, string> = {
   batsman: 'Bat', bowler: 'Bowl', allrounder: 'AR', wicketkeeper: 'WK',
 }
 
-function playerNameWithRole(player: Player, jokerId?: string): string {
-  return `${player.name}${player.id === jokerId ? ' (J)' : ''}${player.role ? ` - ${roleLabels[player.role]}` : ''}`
+type BatterChoice = Player & { status?: 'didNotBat' | 'retiredHurt' }
+
+function playerNameWithRole(player: BatterChoice, jokerId?: string): string {
+  return `${player.name}${player.id === jokerId ? ' (J)' : ''}${player.status === 'retiredHurt' ? ' (retired hurt)' : ''}${player.role ? ` - ${roleLabels[player.role]}` : ''}`
 }
 
-function PlayerNameLabel({ player, jokerId }: { player: Player; jokerId?: string }) {
-  return <>{player.name}{player.id === jokerId ? ' (J)' : ''}{player.role && <span className="text-[11px] font-normal text-gray-400"> - {roleLabels[player.role]}</span>}</>
+function PlayerNameLabel({ player, jokerId }: { player: BatterChoice; jokerId?: string }) {
+  return <>{player.name}{player.id === jokerId ? ' (J)' : ''}{player.status === 'retiredHurt' ? ' (retired hurt)' : ''}{player.role && <span className="text-[11px] font-normal text-gray-400"> - {roleLabels[player.role]}</span>}</>
 }
 
 function getBallDotText(ball: DerivedBall): string {
@@ -94,7 +96,7 @@ function BallDot({ ball }: { ball: DerivedBall }) {
 interface OpeningBatsmenSheetProps {
   open: boolean
   onClose: () => void
-  battingChoices: Player[]
+  battingChoices: BatterChoice[]
   jokerId?: string
   onConfirm: (strikerId: string, nonStrikerId: string) => { ok: boolean; error?: string } | void
   initialStrikerId?: string
@@ -110,7 +112,7 @@ function OpeningBatsmenForm({
   initialNonStrikerId,
   onBackToInningsBreak,
 }: {
-  battingChoices: Player[]
+  battingChoices: BatterChoice[]
   jokerId?: string
   onConfirm: (strikerId: string, nonStrikerId: string) => { ok: boolean; error?: string } | void
   initialStrikerId?: string
@@ -159,7 +161,7 @@ function OpeningBatsmenForm({
               onClick={() => setSelectedNonStriker(p.id)}
               className={`sheet-option ${(selectedNonStriker || battingChoices[1]?.id) === p.id ? 'selected' : ''}`}
             >
-              <span className="font-medium" style={{ color: '#111' }}>{p.name}{p.id === jokerId ? ' (J)' : ''}</span>
+              <span className="font-medium" style={{ color: '#111' }}><PlayerNameLabel player={p} jokerId={jokerId} /></span>
               {(selectedNonStriker || battingChoices[1]?.id) === p.id && <span style={{ fontSize: '12px', color: '#888' }}>Non-Striker</span>}
             </button>
           ))}
@@ -323,9 +325,11 @@ export function LiveScorerScreen() {
   const remainingBatsmen = summary ? summary.remainingBatsmen : []
   const retireNewBatsman = remainingBatsmen.find((player) => player.id === retireNewBatsmanId)
   const selectedNewBatsman = remainingBatsmen.find((player) => player.id === (newBatsmanId || remainingBatsmen[0]?.id))
-  const openingBatterChoices = battingTeam.players.filter((player) =>
-    remainingBatsmen.some((remaining) => remaining.id === player.id) || current?.currentBatsmanIds.includes(player.id),
-  )
+  const openingBatterChoices = battingTeam.players.flatMap((player) => {
+    const status = summary?.batting.find((batter) => batter.id === player.id)?.status ?? 'didNotBat'
+    const selectable = remainingBatsmen.some((remaining) => remaining.id === player.id) || current?.currentBatsmanIds.includes(player.id)
+    return selectable ? [{ ...player, status: status === 'retiredHurt' ? 'retiredHurt' as const : 'didNotBat' as const }] : []
+  }).sort((a, b) => Number(a.status === 'retiredHurt') - Number(b.status === 'retiredHurt'))
   const bowlerChoices = getBowlerChoices(match, currentInningsIndex)
   const bowlerQuotas = getBowlerQuotas(match, innings, currentInningsIndex)
   const maxOversPerBowler = rulesFromMatch(match).maxOversPerBowler
@@ -573,11 +577,11 @@ export function LiveScorerScreen() {
           <div className="flex items-center justify-between mb-2">
             <p className="section-label mb-0">Batting</p>
             <div className="flex gap-1">
-              <button type="button" onClick={swapBatsmen} className="action-btn" title="Swap Striker & Non-Striker">
+              <button type="button" disabled={!nonStrikerId} onClick={swapBatsmen} className="action-btn" style={!nonStrikerId ? { color: '#BBB', background: '#F5F5F5' } : undefined} title="Swap Striker & Non-Striker">
                 <ArrowLeftRight size={11} /> Swap
               </button>
               {remainingBatsmen.length > 0 && (
-                <button type="button" onClick={() => openRetireModal(true)} className="action-btn" title="Retire / Switch Batter">
+                <button type="button" disabled={!nonStrikerId} onClick={() => openRetireModal(true)} className="action-btn" style={!nonStrikerId ? { color: '#BBB', background: '#F5F5F5' } : undefined} title="Retire / Switch Batter">
                   <UserCheck size={11} /> Switch Batter
                 </button>
               )}
@@ -591,7 +595,7 @@ export function LiveScorerScreen() {
             <span className="text-center">6s</span>
             <span className="text-center">SR</span>
           </div>
-          {[strikerId, nonStrikerId].map((id, idx) => {
+          {[strikerId, nonStrikerId].filter(Boolean).map((id, idx) => {
             const stats = idx === 0 ? strikerStats : nonStrikerStats
             const name = getPlayerById(battingTeam, id)?.name ?? '-'
             return (
@@ -747,13 +751,13 @@ export function LiveScorerScreen() {
           >
             Striker: {getPlayerById(battingTeam, strikerId)?.name}{strikerId === match.joker?.playerId ? ' (J)' : ''}
           </button>
-          <button
+          {nonStrikerId && <button
             type="button"
             onClick={() => setRetireTargetIsStriker(false)}
             className={`toss-btn ${!retireTargetIsStriker ? 'selected' : ''}`}
           >
             Non-Striker: {getPlayerById(battingTeam, nonStrikerId)?.name}{nonStrikerId === match.joker?.playerId ? ' (J)' : ''}
-          </button>
+          </button>}
         </div>
 
         <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>New Batter Coming In</p>
@@ -894,7 +898,7 @@ export function LiveScorerScreen() {
         </div>
         <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out batsman</p>
         <div className="flex gap-2 mb-4">
-          {(isStrikerOnlyWicket ? [strikerId] : [strikerId, nonStrikerId]).map((id) => (
+          {(isStrikerOnlyWicket ? [strikerId] : [strikerId, nonStrikerId]).filter(Boolean).map((id) => (
             <button key={id} type="button" onClick={() => setOutBatsmanId(id)}
               className={`toss-btn ${outBatsmanId === id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>
               {getPlayerById(battingTeam, id)?.name}{id === match.joker?.playerId ? ' (J)' : ''}
@@ -925,7 +929,7 @@ export function LiveScorerScreen() {
             </div>
           </>
         )}
-        {['runOut', 'obstructingField'].includes(effectiveWicketType) && <>
+        {nonStrikerId && ['runOut', 'obstructingField'].includes(effectiveWicketType) && <>
           <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out at</p>
           <div className="flex flex-wrap gap-2 mb-4">
             {[['Auto', undefined], ["Striker's end", 'strikerEnd'], ["Non-striker's end", 'nonStrikerEnd']].map(([label, value]) => <button key={label} type="button" onClick={() => setOutEnd(value as 'strikerEnd' | 'nonStrikerEnd' | undefined)} className={`toss-btn ${outEnd === value ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>{label}</button>)}
@@ -955,7 +959,7 @@ export function LiveScorerScreen() {
       <BottomSheet open={moreActionsOpen} onClose={() => setMoreActionsOpen(false)} title="More actions">
         <div className="space-y-5">
           <section><p className="text-sm font-medium mb-2">Penalty runs</p><p className="text-xs text-gray-500 mb-2">Adds to the batting team total and extras.</p><div className="flex items-center justify-center gap-5 mb-3"><button type="button" className="toss-btn" onClick={() => setPenaltyRuns((value) => Math.max(1, value - 1))}>−</button><strong>{penaltyRuns}</strong><button type="button" className="toss-btn" onClick={() => setPenaltyRuns((value) => Math.min(20, value + 1))}>+</button></div><Button fullWidth onClick={() => { const result = recordPenalty(penaltyRuns); if (result.ok) setMoreActionsOpen(false); else setMoreError(result.error ?? 'Could not record penalty') }}>Record Penalty</Button></section>
-          <section><div className="flex gap-2 mb-3"><button type="button" className={`toss-btn ${dismissalKind === 'retiredOut' ? 'selected' : ''}`} onClick={() => setDismissalKind('retiredOut')}>Retired out</button><button type="button" className={`toss-btn ${dismissalKind === 'timedOut' ? 'selected' : ''}`} onClick={() => setDismissalKind('timedOut')}>Timed out</button></div><p className="text-sm font-medium mb-2">Out batter</p><div className="flex flex-wrap gap-2 mb-3">{[strikerId, nonStrikerId].map((id) => <button key={id} type="button" className={`toss-btn ${dismissalOutId === id ? 'selected' : ''}`} onClick={() => setDismissalOutId(id)}>{getPlayerById(battingTeam, id)?.name ?? id}</button>)}</div>{remainingBatsmen.length > 0 && <><p className="text-sm font-medium mb-2">New batter</p><select className="w-full rounded-xl py-3 px-4 mb-3" value={dismissalNewId || remainingBatsmen[0]!.id} onChange={(event) => setDismissalNewId(event.target.value)}>{remainingBatsmen.map((player) => <option key={player.id} value={player.id}>{playerNameWithRole(player, match.joker?.playerId)}</option>)}</select></>}<Button fullWidth variant="danger" onClick={() => { const result = recordDismissal(dismissalKind, dismissalOutId || strikerId, remainingBatsmen.length ? dismissalNewId || remainingBatsmen[0]!.id : ''); if (result.ok) setMoreActionsOpen(false); else setMoreError(result.error ?? 'Could not record dismissal') }}>Confirm Dismissal</Button></section>
+          <section><div className="flex gap-2 mb-3"><button type="button" className={`toss-btn ${dismissalKind === 'retiredOut' ? 'selected' : ''}`} onClick={() => setDismissalKind('retiredOut')}>Retired out</button><button type="button" className={`toss-btn ${dismissalKind === 'timedOut' ? 'selected' : ''}`} onClick={() => setDismissalKind('timedOut')}>Timed out</button></div><p className="text-sm font-medium mb-2">Out batter</p><div className="flex flex-wrap gap-2 mb-3">{[strikerId, nonStrikerId].filter(Boolean).map((id) => <button key={id} type="button" className={`toss-btn ${dismissalOutId === id ? 'selected' : ''}`} onClick={() => setDismissalOutId(id)}>{getPlayerById(battingTeam, id)?.name ?? id}</button>)}</div>{remainingBatsmen.length > 0 && <><p className="text-sm font-medium mb-2">New batter</p><select className="w-full rounded-xl py-3 px-4 mb-3" value={dismissalNewId || remainingBatsmen[0]!.id} onChange={(event) => setDismissalNewId(event.target.value)}>{remainingBatsmen.map((player) => <option key={player.id} value={player.id}>{playerNameWithRole(player, match.joker?.playerId)}</option>)}</select></>}<Button fullWidth variant="danger" onClick={() => { const result = recordDismissal(dismissalKind, dismissalOutId || strikerId, remainingBatsmen.length ? dismissalNewId || remainingBatsmen[0]!.id : ''); if (result.ok) setMoreActionsOpen(false); else setMoreError(result.error ?? 'Could not record dismissal') }}>Confirm Dismissal</Button></section>
           {moreError && <p className="text-sm text-red-600">{moreError}</p>}
         </div>
       </BottomSheet>

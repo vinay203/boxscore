@@ -64,12 +64,13 @@ export function getAvailableBattersAt(
   events: InningsEvent[],
   ctx: InningsContext,
   eventIndex: number,
-): { id: string; name: string }[] {
+): { id: string; name: string; status: 'didNotBat' | 'retiredHurt' }[] {
   const { batting } = deriveInnings(events.slice(0, eventIndex), ctx)
   return ctx.battingPlayerIds
     .filter((id) => {
       const status = batting[id]?.status ?? 'didNotBat'
       return status === 'didNotBat' || status === 'retiredHurt'
     })
-    .map((id) => ({ id, name: ctx.players[id]?.name ?? id }))
+    .map((id) => ({ id, name: ctx.players[id]?.name ?? id, status: (batting[id]?.status === 'retiredHurt' ? 'retiredHurt' : 'didNotBat') as 'didNotBat' | 'retiredHurt' }))
+    .sort((a, b) => Number(a.status === 'retiredHurt') - Number(b.status === 'retiredHurt'))
 }

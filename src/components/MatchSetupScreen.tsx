@@ -238,6 +238,8 @@ export function MatchSetupScreen() {
             </div>
             <Stepper label="Runs for a wide" value={setupDraft.wideRuns} onChange={(v) => updateSetupDraft({ wideRuns: v })} min={0} max={2} step={1} />
             <Stepper label="Runs for a no-ball" value={setupDraft.noBallRuns} onChange={(v) => updateSetupDraft({ noBallRuns: v })} min={0} max={2} step={1} />
+            <button type="button" onClick={() => updateSetupDraft({ lastManStands: !setupDraft.lastManStands })} className={`toss-btn mt-3 ${setupDraft.lastManStands ? 'selected-fill' : ''}`}>Last man stands</button>
+            <p className="text-xs text-gray-400 mt-1">The last batter keeps batting alone; the innings ends when everyone is out (set Wickets to the number of players)</p>
             {bowlingCapacityError && <p className="mt-2 text-xs text-red-600">{bowlingCapacityError}</p>}
           </Card>
           <Button fullWidth className="mt-6 flex items-center justify-center gap-2" disabled={!canProceedStep1} onClick={() => setSetupStep(2)}>

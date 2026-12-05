@@ -17,7 +17,7 @@ interface Props {
   strikerId: string | null
   nonStrikerId: string | null
   isFreeHit: boolean
-  availableBatters: { id: string; name: string }[]
+  availableBatters: { id: string; name: string; status: 'didNotBat' | 'retiredHurt' }[]
   onClose: () => void
   onSave: (ball: EditableBall) => { ok: boolean; error?: string }
 }
@@ -138,7 +138,7 @@ export function BallEditorSheet(props: Props) {
           <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Next batter</p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setNewBatterId('')} className={`toss-btn ${!selectedNewBatter ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>Skip</button>
-            {props.availableBatters.map((player) => <button key={player.id} type="button" onClick={() => setNewBatterId(player.id)} className={`toss-btn ${selectedNewBatter === player.id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{player.name}</button>)}
+            {props.availableBatters.map((player) => <button key={player.id} type="button" onClick={() => setNewBatterId(player.id)} className={`toss-btn ${selectedNewBatter === player.id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{player.name}{player.status === 'retiredHurt' ? ' (retired hurt)' : ''}</button>)}
           </div>
         </div>
       </>}
