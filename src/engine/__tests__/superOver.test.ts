@@ -80,4 +80,13 @@ describe('Super Over helpers', () => {
     )
     expect(buildStats([superOver], []).players).toEqual([])
   })
+
+  it('does not create placeholders for empty Super Over player boxes', () => {
+    const tied = finishTiedMatch()
+    useMatchStore.getState().startSuperOver(tied.id)
+    useMatchStore.getState().updateSetupDraft({ team1Players: ['A1', 'A2', ''] })
+    useMatchStore.getState().startMatch()
+    expect(useMatchStore.getState().match?.team1.players).toHaveLength(2)
+    expect(useMatchStore.getState().match?.team1.players.some((player) => /^Player \d+$/i.test(player.name))).toBe(false)
+  })
 })

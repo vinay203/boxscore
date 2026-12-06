@@ -18,6 +18,8 @@ import { BallEditorSheet, type EditableBall } from './BallEditorSheet'
 import { MatchSettingsSheet } from './MatchSettingsSheet'
 import { useMatchStore } from '../store/matchStore'
 import {
+  getLiveInfo,
+  getCommentary,
   allowedWicketKinds,
   deriveForInnings,
   getCurrentOverBalls,
@@ -26,7 +28,6 @@ import {
   getAvailableBattersAt,
   DISMISSAL_TYPES,
   getLastBowlerId,
-  getRequiredInfo,
   getBowlerChoices,
   getCurrentOverBouncers,
   getBowlerQuotas,
@@ -230,6 +231,7 @@ export function LiveScorerScreen() {
 
   const [wicketOpen, setWicketOpen] = useState(false)
   const [ballLogOpen, setBallLogOpen] = useState(false)
+  const [commentaryOpen, setCommentaryOpen] = useState(false)
   const [ballEditor, setBallEditor] = useState<{ mode: 'edit' | 'insert'; eventId?: string; initial: EditableBall; index: number } | null>(null)
   const [editOpenersOpen, setEditOpenersOpen] = useState(false)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
@@ -297,7 +299,6 @@ export function LiveScorerScreen() {
     ? `(${summary.oversDisplay} / ${match.overs} ov)`
     : ''
   const overBalls = derived ? getCurrentOverBalls(derived.balls) : []
-  const required = getRequiredInfo(match, innings)
 
   const strikerId = current?.currentBatsmanIds[0] ?? battingTeam.players[0]?.id ?? ''
   const nonStrikerId = current?.currentBatsmanIds[1] ?? battingTeam.players[1]?.id ?? ''
@@ -338,6 +339,8 @@ export function LiveScorerScreen() {
   const jokerCapabilities = jokerCanBat && jokerCanBowl ? 'bat & bowl' : jokerCanBat ? 'bat' : jokerCanBowl ? 'bowl' : ''
 
   const lastBowlerId = derived ? getLastBowlerId(derived.balls) : null
+  const liveInfo = getLiveInfo(match, innings, currentInningsIndex)
+  const commentary = getCommentary(match, innings, currentInningsIndex)
   const derivedBallById = new Map((derived?.balls ?? []).map((ball) => [ball.eventId, ball]))
   const logGroups = new Map<number, { event: InningsEvent; ball?: DerivedBall; index: number }[]>()
   let logLegalBalls = 0
@@ -536,6 +539,7 @@ export function LiveScorerScreen() {
             <button type="button" onClick={() => { setDeleteConfirmId(null); setDeleteError(''); setBallLogOpen(true) }} className="top-bar-action btn-press">
               Ball log
             </button>
+            <button type="button" onClick={() => setCommentaryOpen(true)} className="top-bar-action btn-press">Commentary</button>
             <button type="button" onClick={() => setShowScorecard(true)} className="top-bar-action btn-press">
               <BarChart3 size={14} /> Scorecard
             </button>
@@ -549,12 +553,9 @@ export function LiveScorerScreen() {
             {totalRuns}<span className="wickets"> / {wickets}</span>
           </p>
           <p className="score-overs">{oversDisplay}</p>
-          {required && currentInningsIndex === 1 && (
-            <div className="flex items-center justify-center gap-2">
-              <p className="target-pill">Need {required.runs} in {required.balls} balls</p>
-              {derived?.isFreeHitNext && <span className="target-pill">FREE HIT</span>}
-            </div>
-          )}
+          {currentInningsIndex === 1 && liveInfo.needRuns !== null && <p className="text-xs text-gray-500">Need {liveInfo.needRuns} off {liveInfo.ballsLeft} - RRR {liveInfo.rrr?.toFixed(2) ?? '-'} - CRR {liveInfo.crr?.toFixed(2) ?? '-'}</p>}
+          {currentInningsIndex === 0 && <p className="text-xs text-gray-500">CRR {liveInfo.crr?.toFixed(2) ?? '-'} - Projected {liveInfo.projected ?? '-'}</p>}
+          {derived?.isFreeHitNext && currentInningsIndex === 1 && <span className="target-pill">FREE HIT</span>}
           {derived?.isFreeHitNext && currentInningsIndex !== 1 && <p className="target-pill">FREE HIT</p>}
           {match.joker && jokerCapabilities && (
             <p className="target-pill">Joker: {match.team1.players.find((player) => player.id === match.joker?.playerId)?.name ?? 'Joker'} <span className="ml-1 text-[10px] text-gray-400">{jokerCapabilities}</span></p>
@@ -613,6 +614,8 @@ export function LiveScorerScreen() {
             )
           })}
         </Card>
+
+        {liveInfo.partnership && <p className="text-xs text-gray-500 mb-3">Partnership {liveInfo.partnership.runs} ({liveInfo.partnership.balls} balls)</p>}
 
         {/* Bowler card */}
         <Card className="stats-card mb-4 overflow-hidden">
@@ -835,6 +838,17 @@ export function LiveScorerScreen() {
               })}
             </section>
           ))}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet open={commentaryOpen} onClose={() => setCommentaryOpen(false)} title="Commentary">
+        <div className="overflow-y-auto space-y-2" style={{ maxHeight: 'calc(100dvh - 170px)' }}>
+          {commentary.length === 0 && <p className="text-sm py-2 text-gray-400">No balls yet</p>}
+          {[...commentary].reverse().map((row, index) => row.kind === 'over'
+            ? <p key={`over-${row.over}-${index}`} className="text-sm font-bold text-gray-800 pt-2">{row.text}</p>
+            : row.kind === 'note'
+              ? <p key={row.eventId} className="text-xs italic text-gray-400">{row.text}</p>
+              : <p key={row.eventId} className={`text-xs ${row.isWicket || row.isBoundary ? 'font-bold text-gray-900' : 'text-gray-600'}`}><span className="text-gray-400 mr-2">{row.label}</span>{row.text}</p>)}
         </div>
       </BottomSheet>
 

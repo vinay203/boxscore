@@ -17,6 +17,7 @@ import { ScorecardScreen } from './ScorecardScreen'
 import { useMatchStore } from '../store/matchStore'
 import {
   deriveForInnings,
+  getCommentary,
   isTiedMatch,
   formatScore,
   getInningsSummary,
@@ -44,7 +45,7 @@ export function MatchHistoryDetailScreen({
   onDelete,
 }: MatchHistoryDetailScreenProps) {
   const [activeInningsTab, setActiveInningsTab] = useState<number>(0)
-  const [activeViewMode, setActiveViewMode] = useState<'scorecard' | 'timeline' | 'squads'>('scorecard')
+  const [activeViewMode, setActiveViewMode] = useState<'scorecard' | 'timeline' | 'squads' | 'commentary'>('scorecard')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showReopenConfirm, setShowReopenConfirm] = useState(false)
   const [reopenError, setReopenError] = useState('')
@@ -312,6 +313,7 @@ export function MatchHistoryDetailScreen({
             >
               Squads
             </button>
+            <button type="button" onClick={() => setActiveViewMode('commentary')} className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all btn-press ${activeViewMode === 'commentary' ? 'bg-gray-900 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200'}`}>Commentary</button>
           </div>
 
           {/* VIEW: SCORECARD */}
@@ -339,6 +341,17 @@ export function MatchHistoryDetailScreen({
           {activeViewMode === 'squads' && (
             <SquadsView match={match} />
           )}
+          {activeViewMode === 'commentary' && match && <div>
+            <div className="flex gap-2 mb-3">{innings.map((_, index) => <button key={index} type="button" onClick={() => setActiveInningsTab(index)} className={`toss-btn ${activeInningsTab === index ? 'selected' : ''}`}>Innings {index + 1}</button>)}</div>
+            <div className="space-y-2">
+              {getCommentary(match, innings, activeInningsTab).length === 0 && <p className="text-sm text-gray-400">No balls yet</p>}
+              {[...getCommentary(match, innings, activeInningsTab)].reverse().map((row, index) => row.kind === 'over'
+                ? <p key={`over-${row.over}-${index}`} className="text-sm font-bold text-gray-800 pt-2">{row.text}</p>
+                : row.kind === 'note'
+                  ? <p key={row.eventId} className="text-xs italic text-gray-400">{row.text}</p>
+                  : <p key={row.eventId} className={`text-xs ${row.isWicket || row.isBoundary ? 'font-bold text-gray-900' : 'text-gray-600'}`}><span className="text-gray-400 mr-2">{row.label}</span>{row.text}</p>)}
+            </div>
+          </div>}
         </>
       )}
       <BottomSheet open={showReopenConfirm} onClose={() => setShowReopenConfirm(false)} title="Reopen match">

@@ -836,8 +836,18 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       .map((name) => name.trim().toLocaleLowerCase()).filter(Boolean)
     if (jokerName && teamNames.includes(jokerName.toLocaleLowerCase())) return
 
-    const firstTeam = attachPoolPlayers(createTeam(setupDraft.team1Name, setupDraft.team1Players), setupDraft.team1Players, setupDraft.team1Roles, get().playerPool)
-    const secondTeam = attachPoolPlayers(createTeam(setupDraft.team2Name, setupDraft.team2Players), setupDraft.team2Players, setupDraft.team2Roles, firstTeam.pool)
+    const superOverPlayers = (names: string[], roles: (PlayerRole | null)[]) => setupDraft.superOverOf
+      ? names.map((name, index) => ({ name, role: roles[index] })).filter((player) => player.name.trim())
+      : names.map((name, index) => ({ name, role: roles[index] }))
+    const team1DraftPlayers = superOverPlayers(setupDraft.team1Players, setupDraft.team1Roles)
+    const team2DraftPlayers = superOverPlayers(setupDraft.team2Players, setupDraft.team2Roles)
+    if (setupDraft.superOverOf && (team1DraftPlayers.length < 2 || team2DraftPlayers.length < 2)) return
+    const team1Names = team1DraftPlayers.map((player) => player.name)
+    const team2Names = team2DraftPlayers.map((player) => player.name)
+    const team1Roles = team1DraftPlayers.map((player) => player.role ?? null)
+    const team2Roles = team2DraftPlayers.map((player) => player.role ?? null)
+    const firstTeam = attachPoolPlayers(createTeam(setupDraft.team1Name, team1Names), team1Names, team1Roles, get().playerPool)
+    const secondTeam = attachPoolPlayers(createTeam(setupDraft.team2Name, team2Names), team2Names, team2Roles, firstTeam.pool)
     const draftCaptain1 = setupDraft.team1CaptainIndex
     const draftCaptain2 = setupDraft.team2CaptainIndex
     const team1: Team = {

@@ -62,7 +62,7 @@ overs, wicketsPerInnings, playersPerTeam, freeHitAfterNoBall, freeHitAfterWide (
 [x] 10a rule presets + free hit / wide / no-ball settings
 [x] 10b last man stands + retired-hurt return
 [x] 10c Super Over (prefilled one-over match)
-[ ] 11 Live info: current/required run rate, partnership, last 6 balls, projected score, commentary;
-       match details (date, venue, umpire, wicketkeeper), better Player of the Match
+[ ] 11a live info (run rates, projected, partnership) + commentary
+[ ] 11b match details, wicketkeeper, player of the match
 [ ] 12 Sharing: scorecard as image/PDF, WhatsApp text, live view link (needs a backend; decide first)
 [ ] 13 Polish: wake lock, dark mode, charts (Manhattan/worm), PWA icons (192/512 PNG), backup reminder
