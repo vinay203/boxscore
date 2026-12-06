@@ -240,6 +240,7 @@ export function buildStats(
   for (const entry of history) {
     const day = getMatchDay(entry)
     if (filter?.day !== undefined && (!day || day !== filter.day)) continue
+    if (entry.isSuperOver) continue
     const innings = getMatchInnings(entry)
     const match = entry.match
     if (!innings || !match) continue

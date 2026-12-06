@@ -79,6 +79,7 @@ export interface Match {
   battingFirstId: string
   joker?: { playerId: string; canBat: boolean; canBowl: boolean }
   rules?: MatchExtraRules
+  superOverOf?: string
 }
 
 export interface MatchExtraRules {
@@ -151,6 +152,8 @@ export interface CompletedMatchSummary {
     stat: string
     teamName: string
   }
+  isSuperOver?: boolean
+  superOverOf?: string
 }
 
 export type Screen = 'home' | 'history' | 'players' | 'stats' | 'setup' | 'live' | 'summary'

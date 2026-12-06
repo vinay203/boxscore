@@ -6,15 +6,17 @@ import { PageTransition } from './ui/PageTransition'
 import { BottomSheet } from './ui/BottomSheet'
 import { ScorecardScreen } from './ScorecardScreen'
 import { useMatchStore } from '../store/matchStore'
+import toast from 'react-hot-toast'
 import {
   getInningsSummary,
   getMatchResultFromState,
   getPlayerOfTheMatch,
+  isTiedMatch,
 } from '../engine'
 import { getTeamById } from '../utils/cricket'
 
 export function MatchSummaryScreen() {
-  const { match, innings, resetToHome, matchHistory, reopenFinishedMatch } = useMatchStore()
+  const { match, innings, resetToHome, matchHistory, reopenFinishedMatch, startSuperOver } = useMatchStore()
   const [expandedInnings, setExpandedInnings] = useState<number | null>(null)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenError, setReopenError] = useState('')
@@ -36,6 +38,12 @@ export function MatchSummaryScreen() {
       return
     }
     setReopenOpen(false)
+  }
+  const finishedEntry = finishedHistoryId ? matchHistory.find((entry) => entry.id === finishedHistoryId) : undefined
+  const beginSuperOver = () => {
+    if (!finishedHistoryId) return
+    const started = startSuperOver(finishedHistoryId)
+    if (!started.ok) toast.error(started.error ?? 'Could not start Super Over')
   }
 
   const shareScore = async () => {
@@ -81,6 +89,7 @@ export function MatchSummaryScreen() {
         <p className="team-label mb-2">
           {result.winnerName ? result.winnerName : 'Final result'}
         </p>
+        {match.superOverOf && <span className="text-[10px] font-bold tracking-wider text-gray-500">SUPER OVER</span>}
         <p className="result-title">{result.text.toUpperCase()}</p>
       </div>
 
@@ -149,6 +158,7 @@ export function MatchSummaryScreen() {
           <Share2 size={16} /> Share Score
         </Button>
         {finishedHistoryId && <Button fullWidth variant="secondary" onClick={() => { setReopenError(''); setReopenOpen(true) }}>Reopen match</Button>}
+        {finishedEntry && isTiedMatch(finishedEntry) && <Button fullWidth variant="secondary" onClick={beginSuperOver}>Start Super Over</Button>}
       </div>
       <BottomSheet open={reopenOpen} onClose={() => setReopenOpen(false)} title="Reopen match">
         <p className="text-sm mb-4" style={{ color: '#555' }}>Reopen this match? The last ball will be undone so you can fix it. It is removed from History until you finish it again.</p>

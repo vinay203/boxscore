@@ -211,6 +211,7 @@ export function MatchHistoryScreen() {
                       <p className="font-bold text-sm text-gray-900 leading-snug">
                         {m.resultText}
                       </p>
+                      {m.isSuperOver && <span className="inline-block text-[9px] font-bold tracking-wider text-gray-500 border border-gray-200 rounded-full px-2 py-0.5 mt-1">SUPER OVER</span>}
                       <p className="text-xs text-gray-600 mt-1 font-medium">
                         <span className="text-gray-900 font-semibold">{m.team1Name}</span> {m.team1Score}{' '}
                         <span className="text-gray-400 font-normal">vs</span>{' '}

@@ -60,8 +60,8 @@ overs, wicketsPerInnings, playersPerTeam, freeHitAfterNoBall, freeHitAfterWide (
 [x] 9a stats engine (pure code + tests)
 [x] 9b Stats screen, player profile sheet, day headers with Orange/Purple Cap in History
 [x] 10a rule presets + free hit / wide / no-ball settings
-[ ] 10b last man stands + retired-hurt return
-[ ] 10c Super Over (prefilled one-over match)
+[x] 10b last man stands + retired-hurt return
+[x] 10c Super Over (prefilled one-over match)
 [ ] 11 Live info: current/required run rate, partnership, last 6 balls, projected score, commentary;
        match details (date, venue, umpire, wicketkeeper), better Player of the Match
 [ ] 12 Sharing: scorecard as image/PDF, WhatsApp text, live view link (needs a backend; decide first)

@@ -17,6 +17,7 @@ import { ScorecardScreen } from './ScorecardScreen'
 import { useMatchStore } from '../store/matchStore'
 import {
   deriveForInnings,
+  isTiedMatch,
   formatScore,
   getInningsSummary,
   type DerivedBall,
@@ -47,7 +48,7 @@ export function MatchHistoryDetailScreen({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showReopenConfirm, setShowReopenConfirm] = useState(false)
   const [reopenError, setReopenError] = useState('')
-  const reopenFinishedMatch = useMatchStore((state) => state.reopenFinishedMatch)
+  const { reopenFinishedMatch, startSuperOver, matchHistory } = useMatchStore()
   const matchInProgress = useMatchStore((state) => state.hasResumableMatch())
 
   const match = summary.match
@@ -60,6 +61,11 @@ export function MatchHistoryDetailScreen({
         )
       : []
   const hasReopenableEvents = !!rawInnings?.[0]?.events?.length && !!rawInnings?.[1]?.events?.length
+  const linkedSuperOver = matchHistory.filter((entry) => entry.superOverOf === summary.id).at(0)
+  const beginSuperOver = () => {
+    const result = startSuperOver(summary.id)
+    if (!result.ok) toast.error(result.error ?? 'Could not start Super Over')
+  }
 
   const confirmReopen = () => {
     const result = reopenFinishedMatch(summary.id)
@@ -118,6 +124,7 @@ export function MatchHistoryDetailScreen({
 
         <div className="flex items-center gap-2">
           {hasReopenableEvents && <Button variant="secondary" disabled={matchInProgress} onClick={() => { setReopenError(''); setShowReopenConfirm(true) }}>Reopen match</Button>}
+          {isTiedMatch(summary) && <Button variant="secondary" disabled={matchInProgress} onClick={beginSuperOver}>Start Super Over</Button>}
           <button
             type="button"
             onClick={handleShare}
@@ -136,7 +143,7 @@ export function MatchHistoryDetailScreen({
           </button>
         </div>
       </div>
-      {hasReopenableEvents && matchInProgress && <p className="text-xs text-gray-500 mb-3">Finish or discard the match in progress first</p>}
+      {(hasReopenableEvents || isTiedMatch(summary)) && matchInProgress && <p className="text-xs text-gray-500 mb-3">Finish or discard the match in progress first</p>}
 
       {/* Delete Confirmation Modal / Prompt */}
       {showDeleteConfirm && (
@@ -171,6 +178,8 @@ export function MatchHistoryDetailScreen({
         <h1 className="text-xl font-bold text-gray-900 leading-tight">
           {summary.title || `${summary.team1Name} vs ${summary.team2Name}`}
         </h1>
+        {summary.isSuperOver && <span className="text-[10px] font-bold tracking-wider text-gray-500">SUPER OVER</span>}
+        {linkedSuperOver && <p className="text-xs text-gray-500 mt-1">Super Over: {linkedSuperOver.resultText}</p>}
         {match && (
           <div className="flex flex-wrap gap-1.5 mt-2">
             <span className="inline-block text-[11px] font-medium bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">

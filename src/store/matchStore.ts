@@ -12,6 +12,8 @@ import {
   isPlayerInvolved,
   syncInnings,
   RULE_PRESETS,
+  isTiedMatch,
+  buildSuperOverDraft,
 } from '../engine'
 import type { BallInput, BallValidationContext } from '../engine/validation'
 import type { DeliveryKind, InningsEvent, Wicket } from '../engine/types'
@@ -47,7 +49,7 @@ import {
 import { generateId } from '../utils/cricket'
 import { buildBackup, mergeBackup, parseBackup } from './backup'
 
-interface SetupDraft {
+export interface SetupDraft {
   title: string
   overs: number
   wicketLimit: number
@@ -73,6 +75,7 @@ interface SetupDraft {
   bouncersPerOver: number
   bouncerOverLimitIsNoBall: boolean
   maxOversPerBowler: number
+  superOverOf?: string
 }
 
 type DeliveryInput = BallInput
@@ -101,6 +104,7 @@ interface AppStore extends MatchState {
   redoStack: InningsEvent[]
   screen: Screen
   setupStep: 1 | 2 | 3
+  setupInitialStep: 1 | 2 | 3
   setupDraft: SetupDraft
   showScorecard: boolean
   showResumePrompt: boolean
@@ -135,6 +139,7 @@ interface AppStore extends MatchState {
   updateSetupDraft: (partial: Partial<SetupDraft>) => void
   applyPresetToDraft: (name: 'standard' | 'gully') => void
   startNewMatch: () => void
+  startSuperOver: (historyId: string) => EventActionResult
   startMatch: () => void
   recordRun: (runs: number) => void
   recordExtra: (type: ExtraType, runs?: number) => void
@@ -465,6 +470,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   matchStatus: 'setup',
   screen: 'home',
   setupStep: 1,
+  setupInitialStep: 1,
   setupDraft: defaultDraft(),
   showScorecard: false,
   showResumePrompt: false,
@@ -473,7 +479,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   savedTeams: [],
   selectedHistoryMatchId: null,
 
-  setScreen: (screen) => set({ screen }),
+  setScreen: (screen) => set((state) => ({ screen, ...(state.screen === 'setup' && screen !== 'setup' ? { setupInitialStep: 1 } : {}) })),
   setSelectedHistoryMatchId: (id) => set({ selectedHistoryMatchId: id }),
 
   deleteMatchFromHistory: (id) => {
@@ -733,6 +739,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     set({
       screen: 'home',
       setupStep: 1,
+      setupInitialStep: 1,
       setupDraft: defaultDraft(),
       showScorecard: false,
       showResumePrompt: hasResumableMatch(),
@@ -750,6 +757,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       showResumePrompt: false,
       screen: 'home',
       setupStep: 1,
+      setupInitialStep: 1,
       setupDraft: defaultDraft(),
       showScorecard: false,
     })
@@ -794,10 +802,31 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     set({
       setupDraft: defaultDraft(),
       setupStep: 1,
+      setupInitialStep: 1,
       screen: 'setup',
       showResumePrompt: false,
       redoStack: [],
     })
+  },
+
+  startSuperOver: (historyId) => {
+    const state = get()
+    const entry = loadMatchHistory().find((item) => item.id === historyId)
+    if (!entry) return { ok: false, error: 'Match not found in History' }
+    if (!isTiedMatch(entry)) return { ok: false, error: 'This match is not tied' }
+    if (hasResumableMatch() || (state.match && state.matchStatus !== 'complete' && state.matchStatus !== 'setup')) {
+      return { ok: false, error: 'Finish or discard the match in progress first' }
+    }
+    const draft = defaultDraft()
+    set({
+      setupDraft: { ...draft, ...buildSuperOverDraft(entry, state.playerPool), superOverOf: historyId },
+      setupStep: 3,
+      setupInitialStep: 3,
+      screen: 'setup',
+      showResumePrompt: false,
+      redoStack: [],
+    })
+    return { ok: true }
   },
 
   startMatch: () => {
@@ -865,6 +894,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
         bouncerOverLimitIsNoBall: setupDraft.bouncerOverLimitIsNoBall,
         maxOversPerBowler: setupDraft.maxOversPerBowler,
       },
+      ...(setupDraft.superOverOf ? { superOverOf: setupDraft.superOverOf } : {}),
       ...(joker ? { joker } : {}),
     }
     if (getBowlingCapacityError(match)) return
@@ -892,6 +922,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
 
     persist(newState)
     set({ ...newState, screen: 'live', redoStack: [], playerPool })
+    set({ setupInitialStep: 1 })
   },
 
   recordRun: (runs) => get().recordDelivery({ delivery: 'legal', batRuns: runs }),
@@ -1991,6 +2022,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       match: JSON.parse(JSON.stringify(match)),
       innings: JSON.parse(JSON.stringify(innings)),
       potm,
+      ...(match.superOverOf ? { isSuperOver: true, superOverOf: match.superOverOf } : {}),
     }
 
     saveToHistory(summary)

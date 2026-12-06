@@ -98,6 +98,8 @@ export function parseBackup(
         team1Score: typeof match.team1Score === 'string' ? match.team1Score : '',
         team2Score: typeof match.team2Score === 'string' ? match.team2Score : '',
         ...(typeof match.title === 'string' ? { title: match.title } : {}),
+        ...(typeof match.isSuperOver === 'boolean' ? { isSuperOver: match.isSuperOver } : {}),
+        ...(typeof match.superOverOf === 'string' ? { superOverOf: match.superOverOf } : {}),
         ...(matchData ? { match: matchData as unknown as CompletedMatchSummary['match'] } : {}),
         ...(inningsData ? { innings: inningsData as CompletedMatchSummary['innings'] } : {}),
         ...(match.potm && typeof match.potm === 'object' ? { potm: match.potm as CompletedMatchSummary['potm'] } : {}),

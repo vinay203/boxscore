@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { Button } from './ui/Button'
@@ -19,6 +19,7 @@ const roleShort: Record<PlayerRole, string> = {
 export function MatchSetupScreen() {
   const {
     setupStep,
+    setupInitialStep,
     setupDraft,
     updateSetupDraft,
     applyPresetToDraft,
@@ -35,6 +36,8 @@ export function MatchSetupScreen() {
   const [coinResult, setCoinResult] = useState<1 | 2 | null>(null)
   const [flipping, setFlipping] = useState(false)
   const [teamSaveError, setTeamSaveError] = useState('')
+
+  useEffect(() => { setSetupStep(setupInitialStep) }, [setSetupStep, setupInitialStep])
 
   const handlePlayersChange = (count: number) => {
     const resize = (arr: string[]) => {
@@ -208,6 +211,7 @@ export function MatchSetupScreen() {
       </button>
 
       <StepIndicator current={setupStep} />
+      {setupDraft.superOverOf && <p className="text-xs text-gray-500 mb-3">Super Over - 1 over, 2 wickets. Check the players and the toss, then start.</p>}
 
       {setupStep === 1 && (
         <Card>
