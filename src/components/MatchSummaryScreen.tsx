@@ -15,12 +15,15 @@ import {
 } from '../engine'
 import { getTeamById } from '../utils/cricket'
 import { formatMatchDay, getMatchDay } from '../stats/stats'
+import { buildMatchShareText, buildShareCardLayout, shareCardToBlob } from '../share'
+import { ShareSheet } from './ShareSheet'
 
 export function MatchSummaryScreen() {
   const { match, innings, resetToHome, matchHistory, reopenFinishedMatch, startSuperOver } = useMatchStore()
   const [expandedInnings, setExpandedInnings] = useState<number | null>(null)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [reopenError, setReopenError] = useState('')
+  const [shareOpen, setShareOpen] = useState(false)
 
   if (!match) return null
 
@@ -41,6 +44,13 @@ export function MatchSummaryScreen() {
     setReopenOpen(false)
   }
   const finishedEntry = finishedHistoryId ? matchHistory.find((entry) => entry.id === finishedHistoryId) : undefined
+  const shareText = finishedEntry ? buildMatchShareText(finishedEntry, useMatchStore.getState().playerPool) : ''
+  const safe = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'
+  const shareFilename = `boxscore-${safe(match.team1.name)}-v-${safe(match.team2.name)}-${getMatchDay(finishedEntry ?? { date: match.details?.playedAt ?? new Date().toISOString() } as never)}.png`
+  const getShareImage = async () => {
+    if (!finishedEntry) throw new Error('Match history entry is not available')
+    return shareCardToBlob(buildShareCardLayout(finishedEntry, useMatchStore.getState().playerPool))
+  }
   const beginSuperOver = () => {
     if (!finishedHistoryId) return
     const started = startSuperOver(finishedHistoryId)
@@ -156,6 +166,7 @@ export function MatchSummaryScreen() {
         >
           <Share2 size={16} /> Share Score
         </Button>
+        {finishedEntry && <Button fullWidth variant="secondary" onClick={() => setShareOpen(true)}>Share</Button>}
         {finishedHistoryId && <Button fullWidth variant="secondary" onClick={() => { setReopenError(''); setReopenOpen(true) }}>Reopen match</Button>}
         {finishedEntry && isTiedMatch(finishedEntry) && <Button fullWidth variant="secondary" onClick={beginSuperOver}>Start Super Over</Button>}
       </div>
@@ -167,6 +178,7 @@ export function MatchSummaryScreen() {
           <Button fullWidth variant="secondary" onClick={() => setReopenOpen(false)}>Cancel</Button>
         </div>
       </BottomSheet>
+      {finishedEntry && <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} title="Share match" text={shareText} getImage={getShareImage} filename={shareFilename} />}
     </PageTransition>
   )
 }

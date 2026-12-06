@@ -16,6 +16,9 @@ import { useMatchStore } from '../store/matchStore'
 import { BottomSheet } from './ui/BottomSheet'
 import { Card } from './ui/Card'
 import { PageTransition } from './ui/PageTransition'
+import { ShareSheet } from './ShareSheet'
+import { buildDayShareText } from '../share'
+import { getMatchDay } from '../stats'
 
 type Period = 'day' | 'all'
 type StatTab = 'batting' | 'bowling' | 'fielding'
@@ -58,6 +61,8 @@ export function StatsScreen() {
   const selectedDay = daySelection.listKey === dayListKey ? daySelection.day : allStats.days[0] ?? ''
   const [tab, setTab] = useState<StatTab>('batting')
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerStats | null>(null)
+  const [shareDayOpen, setShareDayOpen] = useState(false)
+  const selectedDayText = selectedDay ? buildDayShareText(matchHistory, playerPool, selectedDay) : ''
 
   const stats = useMemo(() => period === 'day' && selectedDay
     ? buildStats(matchHistory, playerPool, { day: selectedDay })
@@ -119,12 +124,15 @@ export function StatsScreen() {
             </div>
 
             {period === 'day' && allStats.days.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto pb-2 mb-3">
+              <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex gap-2 overflow-x-auto pb-2 min-w-0">
                 {allStats.days.map((day) => (
                   <button key={day} type="button" onClick={() => setDaySelection({ day, listKey: dayListKey })} className={`toss-btn whitespace-nowrap ${selectedDay === day ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>
                     {formatMatchDay(day)}
                   </button>
                 ))}
+              </div>
+              {selectedDay && matchHistory.some((entry) => getMatchDay(entry) === selectedDay) && <button type="button" onClick={() => setShareDayOpen(true)} className="text-xs text-gray-500 whitespace-nowrap">Share day</button>}
               </div>
             )}
 
@@ -170,6 +178,7 @@ export function StatsScreen() {
           </>
         )}
       </PageTransition>
+      <ShareSheet open={shareDayOpen} onClose={() => setShareDayOpen(false)} title="Share match day" text={selectedDayText} />
 
       <BottomSheet open={!!profile} onClose={() => setSelectedPlayer(null)} title="Player profile">
         {profile && (

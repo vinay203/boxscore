@@ -29,6 +29,8 @@ import {
   getTeamById,
 } from '../utils/cricket'
 import { formatMatchDay, getMatchDay } from '../stats/stats'
+import { buildMatchShareText, buildShareCardLayout, shareCardToBlob } from '../share'
+import { ShareSheet } from './ShareSheet'
 
 interface MatchHistoryDetailScreenProps {
   summary: CompletedMatchSummary
@@ -50,8 +52,12 @@ export function MatchHistoryDetailScreen({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showReopenConfirm, setShowReopenConfirm] = useState(false)
   const [reopenError, setReopenError] = useState('')
+  const [shareOpen, setShareOpen] = useState(false)
   const { reopenFinishedMatch, startSuperOver, matchHistory } = useMatchStore()
   const matchInProgress = useMatchStore((state) => state.hasResumableMatch())
+  const playerPool = useMatchStore((state) => state.playerPool)
+  const safeFilenamePart = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'
+  const shareFilename = `boxscore-${safeFilenamePart(summary.team1Name)}-v-${safeFilenamePart(summary.team2Name)}-${getMatchDay(summary)}.png`
 
   const match = summary.match
   const rawInnings = summary.innings
@@ -125,6 +131,7 @@ export function MatchHistoryDetailScreen({
         </button>
 
         <div className="flex items-center gap-2">
+          <Button variant="secondary" onClick={() => setShareOpen(true)}>Share</Button>
           {hasReopenableEvents && <Button variant="secondary" disabled={matchInProgress} onClick={() => { setReopenError(''); setShowReopenConfirm(true) }}>Reopen match</Button>}
           {isTiedMatch(summary) && <Button variant="secondary" disabled={matchInProgress} onClick={beginSuperOver}>Start Super Over</Button>}
           <button
@@ -364,6 +371,7 @@ export function MatchHistoryDetailScreen({
           <Button fullWidth variant="secondary" onClick={() => setShowReopenConfirm(false)}>Cancel</Button>
         </div>
       </BottomSheet>
+      <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} title="Share match" text={buildMatchShareText(summary, playerPool)} getImage={() => shareCardToBlob(buildShareCardLayout(summary, playerPool))} filename={shareFilename} />
     </div>
   )
 }
