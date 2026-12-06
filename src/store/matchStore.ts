@@ -76,6 +76,10 @@ export interface SetupDraft {
   bouncerOverLimitIsNoBall: boolean
   maxOversPerBowler: number
   superOverOf?: string
+  venue: string
+  umpire: string
+  scorer: string
+  playedAt: string
 }
 
 type DeliveryInput = BallInput
@@ -196,6 +200,7 @@ interface AppStore extends MatchState {
   updateMatchSettings: (settings: { overs?: number; wicketLimit?: number }) => EventActionResult
   updateJokerSettings: (settings: { canBat?: boolean; canBowl?: boolean }) => EventActionResult
   updateMatchRules: (settings: { freeHitAfterNoBall?: boolean; freeHitAfterWide?: boolean; wideRuns?: number; noBallRuns?: number; lastManStands?: boolean; bouncersPerOver?: number; bouncerOverLimitIsNoBall?: boolean; maxOversPerBowler?: number }) => EventActionResult
+  updateMatchDetails: (details: { venue?: string; umpire?: string; scorer?: string; playedAt?: string }) => EventActionResult
   applyPresetToMatch: (name: 'standard' | 'gully') => EventActionResult
   setJoker: (name: string, canBat: boolean, canBowl: boolean) => EventActionResult
   removeJoker: () => EventActionResult
@@ -227,6 +232,7 @@ const defaultDraft = (): SetupDraft => ({
   bouncersPerOver: 2,
   bouncerOverLimitIsNoBall: false,
   maxOversPerBowler: 0,
+  venue: '', umpire: '', scorer: '', playedAt: new Date().toISOString(),
 })
 
 function createTeam(name: string, playerNames: string[]): Team {
@@ -905,6 +911,12 @@ export const useMatchStore = create<AppStore>((set, get) => ({
         maxOversPerBowler: setupDraft.maxOversPerBowler,
       },
       ...(setupDraft.superOverOf ? { superOverOf: setupDraft.superOverOf } : {}),
+      details: {
+        ...(setupDraft.venue.trim() ? { venue: setupDraft.venue.trim() } : {}),
+        ...(setupDraft.umpire.trim() ? { umpire: setupDraft.umpire.trim() } : {}),
+        ...(setupDraft.scorer.trim() ? { scorer: setupDraft.scorer.trim() } : {}),
+        playedAt: setupDraft.playedAt,
+      },
       ...(joker ? { joker } : {}),
     }
     if (getBowlingCapacityError(match)) return
@@ -1628,6 +1640,24 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     return { ok: true }
   },
 
+  updateMatchDetails: (details) => {
+    const state = get()
+    if (!state.match) return { ok: false, error: 'No active match' }
+    if (details.playedAt !== undefined && !Number.isFinite(Date.parse(details.playedAt))) return { ok: false, error: 'Enter a valid date' }
+    const next = { ...state.match.details }
+    for (const key of ['venue', 'umpire', 'scorer'] as const) {
+      if (details[key] === undefined) continue
+      const value = details[key]!.trim()
+      if (value) next[key] = value
+      else delete next[key]
+    }
+    if (details.playedAt !== undefined) next.playedAt = details.playedAt
+    const match = { ...state.match, details: next }
+    persist({ match, innings: state.innings, currentInningsIndex: state.currentInningsIndex, matchStatus: state.matchStatus })
+    set({ match, redoStack: [] })
+    return { ok: true }
+  },
+
   applyPresetToMatch: (name) => get().updateMatchRules(RULE_PRESETS[name]),
 
   setJoker: (name, canBat, canBowl) => {
@@ -2017,7 +2047,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
 
     const summary: CompletedMatchSummary = {
       id: generateId(),
-      date: new Date().toISOString(),
+      date: match.details?.playedAt ?? new Date().toISOString(),
       title: match.title,
       winnerName: result.winnerName ?? 'Tie',
       resultText: result.text,

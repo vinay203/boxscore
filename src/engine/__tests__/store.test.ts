@@ -899,6 +899,7 @@ describe('Store & Engine Integration (Task 4)', () => {
       name: striker.name,
       stat: '0 runs',
       teamName: match.team1.name,
+      points: 0,
     })
   })
 

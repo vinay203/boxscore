@@ -20,6 +20,7 @@ import { useMatchStore } from '../store/matchStore'
 import {
   getLiveInfo,
   getCommentary,
+  getStumpedFielderPreselect,
   allowedWicketKinds,
   deriveForInnings,
   getCurrentOverBalls,
@@ -904,7 +905,7 @@ export function LiveScorerScreen() {
         {fullWicketModifierCaption && <p className="text-sm mb-3" style={{ color: '#777' }}>{fullWicketModifierCaption}</p>}
         <div className="grid grid-cols-2 gap-2 mb-4">
           {DISMISSAL_TYPES.map((d) => (
-            <button key={d.type} type="button" disabled={!allowedPendingWickets.includes(d.type)} onClick={() => { setWicketType(d.type); setOutBatsmanId(strikerId); setFielderId('') }}
+            <button key={d.type} type="button" disabled={!allowedPendingWickets.includes(d.type)} onClick={() => { setWicketType(d.type); setOutBatsmanId(strikerId); setFielderId(getStumpedFielderPreselect(d.type, bowlingTeam)) }}
               className={`toss-btn ${effectiveWicketType === d.type ? 'selected' : ''} ${!allowedPendingWickets.includes(d.type) ? 'disabled' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>
               {d.label}
             </button>

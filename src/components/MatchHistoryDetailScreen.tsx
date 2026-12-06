@@ -28,6 +28,7 @@ import {
   getPlayerById,
   getTeamById,
 } from '../utils/cricket'
+import { formatMatchDay, getMatchDay } from '../stats/stats'
 
 interface MatchHistoryDetailScreenProps {
   summary: CompletedMatchSummary
@@ -179,6 +180,7 @@ export function MatchHistoryDetailScreen({
         <h1 className="text-xl font-bold text-gray-900 leading-tight">
           {summary.title || `${summary.team1Name} vs ${summary.team2Name}`}
         </h1>
+        <p className="text-xs text-gray-500 mt-1">{[formatMatchDay(getMatchDay(summary)), match?.details?.venue, match?.details?.umpire ? `Umpire: ${match.details.umpire}` : '', match?.details?.scorer ? `Scorer: ${match.details.scorer}` : ''].filter(Boolean).join(' - ')}</p>
         {summary.isSuperOver && <span className="text-[10px] font-bold tracking-wider text-gray-500">SUPER OVER</span>}
         {linkedSuperOver && <p className="text-xs text-gray-500 mt-1">Super Over: {linkedSuperOver.resultText}</p>}
         {match && (

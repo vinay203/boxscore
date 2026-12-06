@@ -4,6 +4,7 @@ import { Card } from './ui/Card'
 import { useMatchStore } from '../store/matchStore'
 import { getInningsSummary } from '../engine'
 import { migrateLegacyInnings } from '../store/persistence'
+import { formatMatchDay, getMatchDay } from '../stats/stats'
 import type { Match, Innings } from '../types'
 
 interface ScorecardScreenProps {
@@ -48,6 +49,7 @@ export function ScorecardScreen({
           </button>
         )}
         <h2 className="text-xl font-bold mb-1" style={{ color: '#111' }}>Scorecard</h2>
+        {match.details && <p className="text-xs text-gray-500 mb-2">{[formatMatchDay(getMatchDay({ date: match.details.playedAt ?? new Date().toISOString() } as never)), match.details.venue, match.details.umpire ? `Umpire: ${match.details.umpire}` : '', match.details.scorer ? `Scorer: ${match.details.scorer}` : ''].filter(Boolean).join(' - ')}</p>}
         <p className="text-sm mb-4" style={{ color: '#999' }}>
           {summary.runs} / {summary.wickets} ({inningsTab === 0 ? '1st' : '2nd'} innings)
         </p>

@@ -213,90 +213,52 @@ export function getMatchResultFromState(
 export function getPlayerOfTheMatch(
   match: Match,
   allInnings: Innings[],
-): { name: string; stat: string; teamName: string } {
-  let bestBatsman = { name: '', runs: -1, teamName: '' }
-  let bestBowler = { name: '', wickets: -1, economy: 999, teamName: '' }
-  const battingTotals = new Map<string, { name: string; runs: number; teamName: string }>()
-  const bowlingTotals = new Map<string, { name: string; wickets: number; runs: number; legalBalls: number; teamName: string }>()
-
-  for (let idx = 0; idx < allInnings.length; idx++) {
-    const inn = allInnings[idx]
-    const derived = deriveForInnings(match, allInnings, idx)
-    const battingTeam =
-      match.team1.id === inn.battingTeamId ? match.team1 : match.team2
-    const bowlingTeam =
-      match.team1.id === inn.bowlingTeamId ? match.team1 : match.team2
-
-    for (const player of battingTeam.players) {
-      const stats = derived.batting[player.id]
-      const previous = battingTotals.get(player.id)
-      if (previous) {
-        previous.runs += stats?.runs ?? 0
-      } else {
-        battingTotals.set(player.id, {
-          name: player.name,
-          runs: stats?.runs ?? 0,
-          teamName: player.id === match.joker?.playerId ? 'Joker' : battingTeam.name,
-        })
+): { name: string; stat: string; teamName: string; points: number } {
+  type Totals = { name: string; teamName: string; runs: number; fours: number; sixes: number; balls: number; ducks: number; wickets: number; maidens: number; catches: number; stumpings: number; runOuts: number }
+  const totals = new Map<string, Totals>()
+  const players = new Map([...match.team1.players, ...match.team2.players].map((player) => [player.id, player]))
+  const get = (id: string): Totals => {
+    let value = totals.get(id)
+    if (!value) {
+      const player = players.get(id)
+      value = { name: player?.name ?? id, teamName: id === match.joker?.playerId ? 'Joker' : match.team1.players.some((p) => p.id === id) ? match.team1.name : match.team2.name, runs: 0, fours: 0, sixes: 0, balls: 0, ducks: 0, wickets: 0, maidens: 0, catches: 0, stumpings: 0, runOuts: 0 }
+      totals.set(id, value)
+    }
+    return value
+  }
+  for (const player of new Map([...match.team1.players, ...match.team2.players].map((item) => [item.id, item])).values()) get(player.id)
+  for (let index = 0; index < allInnings.length; index++) {
+    const inn = allInnings[index]!
+    const derived = deriveForInnings(match, allInnings, index)
+    for (const player of [...match.team1.players, ...match.team2.players]) {
+      const batting = derived.batting[player.id]
+      if (batting && batting.status !== 'didNotBat') {
+        const item = get(player.id)
+        item.runs += batting.runs; item.balls += batting.balls
+        item.fours += batting.fours; item.sixes += batting.sixes
+        if (batting.status === 'out' && batting.runs === 0 && batting.balls > 0) item.ducks++
       }
+      const bowling = derived.bowling[player.id]
+      if (bowling) { const item = get(player.id); item.wickets += bowling.wickets; item.maidens += bowling.maidens }
     }
-
-    for (const player of bowlingTeam.players) {
-      const stats = derived.bowling[player.id]
-      if (!stats) continue
-      const previous = bowlingTotals.get(player.id)
-      if (previous) {
-        previous.wickets += stats.wickets
-        previous.runs += stats.runs
-        previous.legalBalls += stats.legalBalls
-      } else {
-        bowlingTotals.set(player.id, {
-          name: player.name,
-          wickets: stats.wickets,
-          runs: stats.runs,
-          legalBalls: stats.legalBalls,
-          teamName: player.id === match.joker?.playerId ? 'Joker' : bowlingTeam.name,
-        })
-      }
+    const events = inn.events ?? []
+    const accepted = new Set(derived.balls.filter((ball) => ball.wicket).map((ball) => ball.eventId))
+    for (const event of events) {
+      if (event.type !== 'ball' || !accepted.has(event.id) || !event.wicket?.fielderId) continue
+      const fielding = get(event.wicket.fielderId)
+      if (event.wicket.kind === 'caught') fielding.catches++
+      else if (event.wicket.kind === 'stumped') fielding.stumpings++
+      else if (event.wicket.kind === 'runOut') fielding.runOuts++
     }
   }
-
-  for (const batter of battingTotals.values()) {
-    if (batter.runs > bestBatsman.runs) {
-        bestBatsman = {
-          name: batter.name,
-          runs: batter.runs,
-          teamName: batter.teamName,
-        }
-    }
-  }
-
-  for (const bowler of bowlingTotals.values()) {
-    const economy = bowler.legalBalls > 0 ? bowler.runs / (bowler.legalBalls / 6) : 0
-    if (bowler.wickets > bestBowler.wickets ||
-      (bowler.wickets === bestBowler.wickets && economy < bestBowler.economy)) {
-      bestBowler = {
-        name: bowler.name,
-        wickets: bowler.wickets,
-        economy,
-        teamName: bowler.teamName,
-      }
-    }
-  }
-
-  if (bestBatsman.runs >= bestBowler.wickets * 15) {
-    return {
-      name: bestBatsman.name,
-      stat: `${bestBatsman.runs} runs`,
-      teamName: bestBatsman.teamName,
-    }
-  }
-
-  return {
-    name: bestBowler.name,
-    stat: `${bestBowler.wickets} wickets (${bestBowler.economy.toFixed(1)} eco)`,
-    teamName: bestBowler.teamName,
-  }
+  const winner = getMatchResultFromState(match, allInnings).winnerName
+  const ranked = [...totals.entries()].map(([id, item]) => {
+    const points = item.runs + item.fours + item.sixes * 2 + (item.runs >= 50 ? 10 : item.runs >= 30 ? 5 : 0) - item.ducks * 2 + item.wickets * 20 + item.maidens * 8 + (item.wickets >= 3 ? 10 : 0) + item.catches * 8 + item.stumpings * 10 + item.runOuts * 10 + (winner && item.teamName !== 'Joker' && item.teamName === winner ? 10 : 0)
+    const parts = [item.runs ? `${item.runs} ${item.runs === 1 ? 'run' : 'runs'}` : '', item.wickets ? `${item.wickets} ${item.wickets === 1 ? 'wicket' : 'wickets'}` : '', item.maidens ? `${item.maidens} ${item.maidens === 1 ? 'maiden' : 'maidens'}` : '', item.catches ? `${item.catches} ${item.catches === 1 ? 'catch' : 'catches'}` : '', item.stumpings ? `${item.stumpings} ${item.stumpings === 1 ? 'stumping' : 'stumpings'}` : '', item.runOuts ? `${item.runOuts} ${item.runOuts === 1 ? 'run-out' : 'run-outs'}` : ''].filter(Boolean)
+    return { id, ...item, points, stat: parts.join(', ') || '0 runs' }
+  }).sort((a, b) => b.points - a.points || b.wickets - a.wickets || b.runs - a.runs || a.name.localeCompare(b.name))
+  const best = ranked[0] ?? { name: '', teamName: '', stat: '0 runs', points: 0 }
+  return { name: best.name, teamName: best.teamName, stat: best.stat, points: best.points }
 }
 
 export function getRequiredInfo(

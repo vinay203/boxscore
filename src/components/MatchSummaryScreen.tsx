@@ -14,6 +14,7 @@ import {
   isTiedMatch,
 } from '../engine'
 import { getTeamById } from '../utils/cricket'
+import { formatMatchDay, getMatchDay } from '../stats/stats'
 
 export function MatchSummaryScreen() {
   const { match, innings, resetToHome, matchHistory, reopenFinishedMatch, startSuperOver } = useMatchStore()
@@ -57,7 +58,7 @@ export function MatchSummaryScreen() {
       `${match.team1.name}: ${team1Summary ? `${team1Summary.runs}/${team1Summary.wickets}` : '-'}`,
       `${match.team2.name}: ${team2Summary ? `${team2Summary.runs}/${team2Summary.wickets}` : '-'}`,
       result.text,
-      `Player of the Match: ${potm.name} (${potm.stat})`,
+      `Player of the Match: ${potm.name} - ${potm.stat} (${potm.points} pts)`,
     ].join('\n')
 
     if (navigator.share) {
@@ -98,7 +99,7 @@ export function MatchSummaryScreen() {
           className="text-xs font-medium uppercase mb-2"
           style={{ color: '#BBB' }}
         >
-          Player of the Match
+          Player of the Match: {potm.name} - {potm.stat} ({potm.points} pts)
         </p>
         <p className="font-bold text-lg" style={{ color: '#111' }}>
           {potm.name}
@@ -106,9 +107,7 @@ export function MatchSummaryScreen() {
         <p className="text-sm" style={{ color: '#888' }}>
           {potm.teamName}
         </p>
-        <p className="font-semibold text-sm mt-1" style={{ color: '#111' }}>
-          {potm.stat}
-        </p>
+        {match.details && <p className="text-xs text-gray-500 mt-2">{[formatMatchDay(getMatchDay({ date: match.details.playedAt ?? new Date().toISOString() } as never)), match.details.venue, match.details.umpire ? `Umpire: ${match.details.umpire}` : '', match.details.scorer ? `Scorer: ${match.details.scorer}` : ''].filter(Boolean).join(' - ')}</p>}
       </Card>
 
       {innings.map((inn, i) => {

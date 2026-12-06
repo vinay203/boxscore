@@ -22,6 +22,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const updateMatchSettings = useMatchStore((state) => state.updateMatchSettings)
   const updateJokerSettings = useMatchStore((state) => state.updateJokerSettings)
   const updateMatchRules = useMatchStore((state) => state.updateMatchRules)
+  const updateMatchDetails = useMatchStore((state) => state.updateMatchDetails)
   const applyPresetToMatch = useMatchStore((state) => state.applyPresetToMatch)
   const addJoker = useMatchStore((state) => state.setJoker)
   const removeJoker = useMatchStore((state) => state.removeJoker)
@@ -46,6 +47,10 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
   const [addTeam1Name, setAddTeam1Name] = useState('')
   const [addTeam2Name, setAddTeam2Name] = useState('')
   const [error, setError] = useState('')
+  const [venue, setVenue] = useState(match.details?.venue ?? '')
+  const [umpire, setUmpire] = useState(match.details?.umpire ?? '')
+  const [scorer, setScorer] = useState(match.details?.scorer ?? '')
+  const [playedAt, setPlayedAt] = useState(match.details?.playedAt ?? new Date().toISOString())
 
   const applyNames = () => updateLiveMatchNames(team1Name, team1Players, team2Name, team2Players)
   const reloadFromMatch = () => {
@@ -65,6 +70,10 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
     setWideRuns(updated.rules?.wideRuns ?? 1)
     setNoBallRuns(updated.rules?.noBallRuns ?? 1)
     setLastManStands(updated.rules?.lastManStands ?? false)
+    setVenue(updated.details?.venue ?? '')
+    setUmpire(updated.details?.umpire ?? '')
+    setScorer(updated.details?.scorer ?? '')
+    setPlayedAt(updated.details?.playedAt ?? new Date().toISOString())
     setJokerName(updated.joker?.playerId
       ? updated.team1.players.find((player) => player.id === updated.joker?.playerId)?.name ?? ''
       : '')
@@ -100,6 +109,8 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
 
   const save = () => {
     applyNames()
+    const detailResult = updateMatchDetails({ venue, umpire, scorer, playedAt })
+    if (!detailResult.ok) { setError(detailResult.error ?? 'Could not update match details'); return }
     const rules = { freeHitAfterNoBall, freeHitAfterWide, wideRuns, noBallRuns, bouncersPerOver, bouncerOverLimitIsNoBall, maxOversPerBowler, lastManStands }
     const preset = detectPreset(rules)
     const rulesResult = preset === 'custom' ? updateMatchRules(rules) : applyPresetToMatch(preset)
@@ -178,6 +189,15 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
         <Stepper label="Total overs" value={overs} onChange={(value) => { setOvers(value); setMaxOversPerBowler((current) => Math.min(current, value)) }} min={1} max={20} step={1} />
         <Stepper label="Wickets per innings" value={wicketLimit} onChange={setWicketLimit} min={1} max={10} />
       </div>
+      <Card>
+        <p className="text-sm font-semibold mb-2">Match details (optional)</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Input label="Venue" value={venue} onChange={(e) => setVenue(e.target.value)} />
+          <Input label="Umpire" value={umpire} onChange={(e) => setUmpire(e.target.value)} />
+          <Input label="Scorer" value={scorer} onChange={(e) => setScorer(e.target.value)} />
+          <Input label="Date" type="date" value={new Date(playedAt).toLocaleDateString('en-CA')} onChange={(e) => { if (e.target.value) { const [y, m, d] = e.target.value.split('-').map(Number); setPlayedAt(new Date(y!, m! - 1, d!, 12).toISOString()) } }} />
+        </div>
+      </Card>
       <Card>
         <h4 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Match rules</h4>
         <div className="flex flex-wrap gap-2 mb-2">

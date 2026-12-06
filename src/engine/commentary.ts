@@ -1,6 +1,6 @@
 import type { Innings, Match } from '../types'
 import type { InningsEvent } from './types'
-import { deriveForInnings } from './adapter'
+import { deriveForInnings, rulesFromMatch } from './adapter'
 import { getInningsSummary } from './views'
 
 export type CommentaryRow =
@@ -14,7 +14,7 @@ function name(match: Match, playerId?: string): string {
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-function runWord(n: number): string { return n === 4 ? 'FOUR' : n === 6 ? 'SIX' : n === 1 ? '1 run' : plural(n, 'run') }
+function runWord(n: number): string { return n === 0 ? 'no run' : n === 4 ? 'FOUR' : n === 6 ? 'SIX' : n === 1 ? '1 run' : plural(n, 'run') }
 
 export function getCommentary(match: Match, allInnings: Innings[], inningsIndex: number): CommentaryRow[] {
   try {
@@ -43,7 +43,7 @@ export function getCommentary(match: Match, allInnings: Innings[], inningsIndex:
         else if (ball.legByeRuns) outcome += `, ${plural(ball.legByeRuns, 'leg bye')}`
         else if (ball.batRuns) outcome += `, ${runWord(ball.batRuns)}`
         const currentBallIndex = ballOrder.get(ball.eventId) ?? -1
-        if (derived.balls.slice(currentBallIndex + 1).some((next) => next.isFreeHit)) outcome += ', free hit next'
+        if ((rulesFromMatch(match).freeHitAfterNoBall && ball.delivery === 'noBall') || derived.balls.slice(currentBallIndex + 1).some((next) => next.isFreeHit)) outcome += ', free hit next'
       } else if (ball.byeRuns) outcome = plural(ball.byeRuns, 'bye')
       else if (ball.legByeRuns) outcome = plural(ball.legByeRuns, 'leg bye')
       else outcome = runWord(ball.batRuns)

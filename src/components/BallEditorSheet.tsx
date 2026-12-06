@@ -3,7 +3,7 @@ import { BottomSheet } from './ui/BottomSheet'
 import { Button } from './ui/Button'
 import type { Team } from '../types'
 import type { DeliveryKind, WicketKind } from '../engine/types'
-import { allowedWicketKinds, buildBallFromEditor, DISMISSAL_TYPES, type BallEditorChoice, type BuiltEditorBall } from '../engine'
+import { allowedWicketKinds, buildBallFromEditor, DISMISSAL_TYPES, getStumpedFielderPreselect, type BallEditorChoice, type BuiltEditorBall } from '../engine'
 
 export type EditableBall = Omit<BuiltEditorBall, 'id'> & { id?: string }
 
@@ -56,7 +56,7 @@ export function BallEditorSheet(props: Props) {
   const currentKind = wicketKind === null ? props.initial.wicket?.kind || '' : wicketKind
   const wicketOutId = outId || props.initial.wicket?.outId || props.strikerId || ''
   const activePlayers = [props.strikerId, props.nonStrikerId].filter((id): id is string => !!id)
-  const selectedFielder = fielderId === null ? props.initial.wicket?.fielderId ?? '' : fielderId
+  const selectedFielder = getStumpedFielderPreselect(currentKind, props.bowlingTeam, fielderId === null ? props.initial.wicket?.fielderId : fielderId ?? undefined)
   const selectedNewBatter = newBatterId === null ? props.initial.wicket?.newBatterId ?? '' : newBatterId
 
   const save = () => {

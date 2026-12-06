@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { getCommentary, getLiveInfo } from '../index'
+import { getCommentary, getKeeper, getLiveInfo, getStumpedFielderPreselect } from '../index'
 import { useMatchStore } from '../../store/matchStore'
 
 const storage: Record<string, string> = {}
@@ -30,5 +30,17 @@ describe('live info and commentary', () => {
     state = useMatchStore.getState()
     expect(getLiveInfo(match, state.innings, 0)).toMatchObject({ runs: 2, legalBalls: 1, crr: 12, projected: 24, partnership: { runs: 2, balls: 1 } })
     expect(getCommentary(match, state.innings, 0)).toMatchObject([{ kind: 'ball', label: '1.1', text: 'B1 to A1, 2 runs', isWicket: false, isBoundary: false }])
+  })
+
+  it('uses the first keeper only for stumped-fielder preselection', () => {
+    const team = { id: 'b', name: 'B', players: [
+      { id: 'p1', name: 'One' }, { id: 'p2', name: 'Keeper', role: 'wicketkeeper' as const },
+      { id: 'p3', name: 'Keeper 2', role: 'wicketkeeper' as const },
+    ] }
+    expect(getKeeper(team)?.id).toBe('p2')
+    expect(getKeeper({ ...team, players: [team.players[0]!] })).toBeUndefined()
+    expect(getStumpedFielderPreselect('stumped', team)).toBe('p2')
+    expect(getStumpedFielderPreselect('caught', team)).toBe('')
+    expect(getStumpedFielderPreselect('stumped', team, 'p1')).toBe('p1')
   })
 })

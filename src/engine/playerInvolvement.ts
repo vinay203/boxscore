@@ -1,5 +1,16 @@
 import type { Innings } from '../types'
 
+import type { Player, Team } from '../types'
+
+export function getKeeper(team: Team): Player | undefined {
+  return team.players.find((player) => player.role === 'wicketkeeper')
+}
+
+export function getStumpedFielderPreselect(kind: string, team: Team, selectedFielderId?: string): string {
+  if (kind !== 'stumped' || selectedFielderId) return selectedFielderId ?? ''
+  return getKeeper(team)?.id ?? ''
+}
+
 export function isPlayerInvolved(innings: Innings[], playerId: string): boolean {
   return innings.some((inn) => {
     if (inn.currentBatsmanIds.includes(playerId) || inn.currentBowlerId === playerId) return true

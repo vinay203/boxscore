@@ -222,6 +222,15 @@ export function MatchSetupScreen() {
             value={setupDraft.title}
             onChange={(e) => updateSetupDraft({ title: e.target.value })}
           />
+          <Card className="mt-3 p-3">
+            <h3 className="text-sm font-semibold mb-2 text-gray-900">Match details (optional)</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <Input label="Venue" value={setupDraft.venue} onChange={(e) => updateSetupDraft({ venue: e.target.value })} />
+              <Input label="Umpire" value={setupDraft.umpire} onChange={(e) => updateSetupDraft({ umpire: e.target.value })} />
+              <Input label="Scorer" value={setupDraft.scorer} onChange={(e) => updateSetupDraft({ scorer: e.target.value })} />
+              <Input label="Date" type="date" value={new Date(setupDraft.playedAt).toLocaleDateString('en-CA')} onChange={(e) => { if (e.target.value) { const [year, month, day] = e.target.value.split('-').map(Number); updateSetupDraft({ playedAt: new Date(year!, month! - 1, day!, 12).toISOString() }) } }} />
+            </div>
+          </Card>
           <div className="mt-2">
             <Stepper label="Total overs" value={setupDraft.overs} onChange={(v) => updateSetupDraft({ overs: v, maxOversPerBowler: Math.min(setupDraft.maxOversPerBowler, v) })} min={1} max={20} step={1} />
             <Stepper label="Wickets per innings" value={setupDraft.wicketLimit} onChange={(v) => updateSetupDraft({ wicketLimit: v })} min={1} max={10} />

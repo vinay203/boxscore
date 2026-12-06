@@ -80,6 +80,7 @@ export interface Match {
   joker?: { playerId: string; canBat: boolean; canBowl: boolean }
   rules?: MatchExtraRules
   superOverOf?: string
+  details?: { venue?: string; umpire?: string; scorer?: string; playedAt?: string }
 }
 
 export interface MatchExtraRules {

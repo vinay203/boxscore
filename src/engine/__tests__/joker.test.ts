@@ -97,7 +97,7 @@ describe('step 7a joker', () => {
     expect(secondDerived.batting.joker?.runs).toBe(2)
     expect(secondDerived.bowling.joker?.legalBalls).toBe(1)
     expect(getMatchResultFromState(match, all).text).toContain('Team 1 won by 2 runs')
-    expect(getPlayerOfTheMatch(match, all)).toMatchObject({ name: 'Jay', stat: '6 runs', teamName: 'Joker' })
+    expect(getPlayerOfTheMatch(match, all)).toMatchObject({ name: 'Jay', stat: '12 runs', teamName: 'Joker', points: 14 })
   })
 
   it('selects a joker by combined wickets across both bowling innings', () => {
@@ -115,7 +115,7 @@ describe('step 7a joker', () => {
       ]),
     ]
     expect(getPlayerOfTheMatch(match, all)).toEqual({
-      name: 'Jay', stat: '2 wickets (3.0 eco)', teamName: 'Joker',
+      name: 'Jay', stat: '4 wickets', teamName: 'Joker', points: 90,
     })
   })
 
