@@ -22,7 +22,7 @@ export function buildShareCardLayout(entry: CompletedMatchSummary, pool: PoolPla
     const innings = getMatchInnings(entry)
     let y = 0
     rect(0, 0, width, 150, '#111111')
-    addText(60, 66, trimName(`🏏 ${entry.title || `${entry.team1Name} vs ${entry.team2Name}`}${entry.isSuperOver ? ' (Super Over)' : ''}`, 40, 960), 40, 'bold', '#ffffff')
+    addText(60, 66, trimName(`${entry.title || `${entry.team1Name} vs ${entry.team2Name}`}${entry.isSuperOver ? ' (Super Over)' : ''}`, 40, 960), 40, 'bold', '#ffffff')
     const date = formatMatchDay(getMatchDay(entry))
     if (date || match?.details?.venue) addText(60, 112, trimName([date, match?.details?.venue].filter(Boolean).join(' - '), 22, 950), 22, 'normal', '#dddddd')
     y = 190
@@ -79,7 +79,7 @@ export function buildShareCardLayout(entry: CompletedMatchSummary, pool: PoolPla
   } catch {
     const height = 260
     rect(0, 0, width, height, '#ffffff'); rect(0, 0, width, 120, '#111111')
-    addText(50, 70, trimName(`🏏 ${entry?.title || `${entry?.team1Name ?? ''} vs ${entry?.team2Name ?? ''}`}`, 30), 30, 'bold', '#ffffff')
+    addText(50, 70, trimName(entry?.title || `${entry?.team1Name ?? ''} vs ${entry?.team2Name ?? ''}`, 30), 30, 'bold', '#ffffff')
     addText(width / 2, 200, 'Scored with BoxScore', 14, 'normal', '#888888', 'center')
     return { width, height, items }
   }

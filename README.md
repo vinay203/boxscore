@@ -42,3 +42,12 @@ npm run preview
 ## Project Location
 
 `C:\Users\Vinay Kumar\Projects\boxscore`
+# Live link (optional)
+
+1. Add the Upstash Redis integration to your Vercel project from Storage / Marketplace.
+2. In the project settings, confirm `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` exist, or use `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+3. Redeploy the Vercel project so the API function can use those variables.
+4. Open a match in the app and use **Share live link**.
+5. Send the link to anyone who should follow the scoreboard.
+
+Links expire 48 hours after their last update. Anyone with the link can view the scoreboard.

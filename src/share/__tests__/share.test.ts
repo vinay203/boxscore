@@ -53,7 +53,9 @@ describe('share helpers and actions', () => {
     expect(text.split('\n').find((line) => line.startsWith('Lions batting:'))).toBe('Lions batting: Lee 1* (1), Kim 0* (0)')
     expect(buildDayShareText([entry], [], '2026-12-05')).toContain('1. Lions 1/0 v Tigers 2/0 - Tigers won by 2 wickets')
     expect(buildDayShareText([entry], [], 'unknown')).toBe('')
-    expect(buildShareCardLayout(entry, [])).toMatchObject({ width: 1080 })
+    const card = buildShareCardLayout(entry, [])
+    expect(card).toMatchObject({ width: 1080 })
+    expect(card.items.find((item) => item.type === 'text')?.text).toBe('Cup Final')
     expect(buildShareCardLayout({ id: 'bad', date: 'bad', winnerName: '', resultText: '', team1Name: '', team1Score: '', team2Name: '', team2Score: '' }, [])).toMatchObject({ width: 1080 })
   })
 
