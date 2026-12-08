@@ -1,4 +1,5 @@
 import type { Match, Player, Team } from '../types'
+import { areHapticsEnabled } from '../settings/settings'
 
 export function generateId(): string {
   return crypto.randomUUID()
@@ -17,8 +18,16 @@ export function getPlayerName(match: Match, teamId: string, playerId: string): s
   return getPlayerById(team, playerId)?.name ?? 'Unknown'
 }
 
-export function vibrate(): void {
-  if (typeof navigator !== 'undefined' && navigator.vibrate) {
-    navigator.vibrate(30)
-  }
+export const VIBRATION_PATTERNS = {
+  boundary: [15, 40, 15],
+  wicket: [60],
+} as const
+
+export type NamedVibrationPattern = keyof typeof VIBRATION_PATTERNS
+
+export function vibrate(pattern: NamedVibrationPattern | 'tap' = 'tap'): void {
+  if (!areHapticsEnabled() || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return
+  try {
+    navigator.vibrate(pattern === 'tap' ? 30 : [...VIBRATION_PATTERNS[pattern]])
+  } catch { /* Haptics are optional and must never interrupt scoring. */ }
 }

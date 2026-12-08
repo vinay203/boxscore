@@ -1,12 +1,14 @@
-import { useMemo, useRef, useState } from 'react'
+import { lazy, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { PageTransition } from './ui/PageTransition'
 import { Card } from './ui/Card'
 import { useMatchStore } from '../store/matchStore'
-import { MatchHistoryDetailScreen } from './MatchHistoryDetailScreen'
 import { getStoredHistorySizeKB } from '../store/persistence'
 import { formatDayCapsLine, getDayCaps, groupHistoryByDay } from '../stats'
+import { downloadHistoryBackup } from '../settings/backupDownload'
+
+const MatchHistoryDetailScreen = lazy(() => import('./MatchHistoryDetailScreen').then((module) => ({ default: module.MatchHistoryDetailScreen })))
 
 export function MatchHistoryScreen() {
   const {
@@ -19,6 +21,7 @@ export function MatchHistoryScreen() {
     clearAllMatchHistory,
     exportHistoryBackup,
     importHistoryBackup,
+    markBackupDone,
   } = useMatchStore()
 
   const [showClearConfirm, setShowClearConfirm] = useState(false)
@@ -29,13 +32,12 @@ export function MatchHistoryScreen() {
     .map((group) => [group.day, formatDayCapsLine(getDayCaps(matchHistory, playerPool, group.day))])), [historyDays, matchHistory, playerPool])
 
   const exportBackup = () => {
-    const blob = new Blob([exportHistoryBackup()], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `boxscore-backup-${new Date().toISOString().slice(0, 10)}.json`
-    anchor.click()
-    URL.revokeObjectURL(url)
+    if (!downloadHistoryBackup(exportHistoryBackup())) {
+      toast.error('Could not export backup')
+      return
+    }
+    markBackupDone()
+    toast.success('Backup exported')
   }
 
   const importBackup = async (file?: File) => {

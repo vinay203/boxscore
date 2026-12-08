@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   BarChart3,
@@ -17,6 +17,7 @@ import { ScorecardScreen } from './ScorecardScreen'
 import { BallEditorSheet, type EditableBall } from './BallEditorSheet'
 import { MatchSettingsSheet } from './MatchSettingsSheet'
 import { LiveShareSheet } from './LiveShareSheet'
+import { createWakeLockController } from '../device/wakeLock'
 import { useMatchStore } from '../store/matchStore'
 import {
   getLiveInfo,
@@ -230,7 +231,21 @@ export function LiveScorerScreen() {
     changeBowlerRequest,
     resetToHome,
     liveShare,
+    settings,
   } = useMatchStore()
+
+  const wakeLockController = useRef<ReturnType<typeof createWakeLockController> | null>(null)
+  useEffect(() => {
+    const controller = createWakeLockController()
+    wakeLockController.current = controller
+    return () => {
+      controller.dispose()
+      wakeLockController.current = null
+    }
+  }, [])
+  useEffect(() => {
+    wakeLockController.current?.setActive(settings.keepAwake && (matchStatus === 'live' || matchStatus === 'innings_break'))
+  }, [settings.keepAwake, matchStatus])
 
   const [wicketOpen, setWicketOpen] = useState(false)
   const [ballLogOpen, setBallLogOpen] = useState(false)
@@ -380,7 +395,6 @@ export function LiveScorerScreen() {
       changeBowlerRequest()
       return
     }
-    vibrate()
     let result
     if (!selectedDelivery && !selectedBye) {
       result = recordDelivery({ delivery: 'legal', batRuns: runs, bouncer: bouncerSelected })
@@ -396,6 +410,7 @@ export function LiveScorerScreen() {
       result = recordDelivery({ delivery: 'legal', legByeRuns: runs, bouncer: bouncerSelected })
     }
     if (result?.ok) {
+      vibrate(!selectedBye && selectedDelivery !== 'wide' && (runs === 4 || runs === 6) ? 'boundary' : 'tap')
       if (result.notice) toast(result.notice)
       setSelectedDelivery(null)
       setSelectedBye(null)
@@ -476,7 +491,6 @@ export function LiveScorerScreen() {
         : selectedBye === 'legBye'
           ? { legByeRuns: wicketRuns }
           : { batRuns: wicketRuns }
-    vibrate()
     const result = recordWicket(effectiveWicketType, outBatsmanId || strikerId, actualNew, {
       delivery: pendingDelivery,
       bouncer: bouncerSelected,
@@ -485,6 +499,7 @@ export function LiveScorerScreen() {
       ...(['caught', 'stumped', 'runOut'].includes(effectiveWicketType) && fielderId ? { fielderId } : {}),
     })
     if (result.ok) {
+      vibrate('wicket')
       if (result.notice) toast(result.notice)
       clearModifier()
       setWicketOpen(false)

@@ -48,6 +48,7 @@ import {
 } from './persistence'
 import { generateId } from '../utils/cricket'
 import { buildBackup, mergeBackup, parseBackup } from './backup'
+import { DEFAULT_APP_SETTINGS, loadSettings, normalizeSettings, saveSettings, setHapticsEnabled, type AppSettings } from '../settings/settings'
 import { buildLiveSnapshot } from '../live/snapshot'
 import { publishSnapshot, deleteLive } from '../live/client'
 import { buildLiveUrl, generateToken } from '../live/link'
@@ -122,6 +123,7 @@ interface AppStore extends MatchState {
   liveShare: { id: string; token: string; startedAt: string; matchId: string } | null
   liveShareExpired: boolean
   livePublishStatus: { lastOkAt?: string; lastError?: string }
+  settings: AppSettings
 
   setScreen: (screen: Screen) => void
   setSelectedHistoryMatchId: (id: string | null) => void
@@ -130,6 +132,9 @@ interface AppStore extends MatchState {
   setSetupStep: (step: 1 | 2 | 3) => void
   setShowScorecard: (show: boolean) => void
   initApp: () => void
+  updateSettings: (partial: Partial<AppSettings>) => void
+  markBackupDone: () => void
+  snoozeBackupReminder: (days?: number) => void
   startLiveShare: () => Promise<{ ok: boolean; url?: string; error?: string }>
   stopLiveShare: () => Promise<void>
   publishLive: () => Promise<void>
@@ -520,6 +525,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   liveShare: null,
   liveShareExpired: false,
   livePublishStatus: {},
+  settings: { ...DEFAULT_APP_SETTINGS },
 
   setScreen: (screen) => set((state) => ({ screen, ...(state.screen === 'setup' && screen !== 'setup' ? { setupInitialStep: 1 } : {}) })),
   setSelectedHistoryMatchId: (id) => set({ selectedHistoryMatchId: id }),
@@ -713,6 +719,26 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   setSetupStep: (step) => set({ setupStep: step }),
   setShowScorecard: (show) => set({ showScorecard: show }),
 
+  updateSettings: (partial) => {
+    const settings = normalizeSettings({ ...get().settings, ...partial })
+    saveSettings(settings)
+    setHapticsEnabled(settings.haptics)
+    set({ settings })
+  },
+
+  markBackupDone: () => {
+    const updated = { ...get().settings, lastBackupAt: new Date().toISOString() }
+    delete updated.backupSnoozedUntil
+    saveSettings(updated)
+    set({ settings: updated })
+  },
+
+  snoozeBackupReminder: (days = 3) => {
+    const settings = { ...get().settings, backupSnoozedUntil: new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString() }
+    saveSettings(settings)
+    set({ settings })
+  },
+
   initApp: () => {
     try {
       void navigator.storage?.persist?.().catch(() => undefined)
@@ -728,6 +754,8 @@ export const useMatchStore = create<AppStore>((set, get) => ({
       : current?.match
     if (current && currentMatch && currentMatch !== current.match) persist({ ...current, match: currentMatch })
     const liveShare = loadLiveShare()
+    const settings = loadSettings()
+    setHapticsEnabled(settings.haptics)
     const canResume = hasResumableMatch()
 
     if (current && canResume) {
@@ -743,9 +771,10 @@ export const useMatchStore = create<AppStore>((set, get) => ({
         savedTeams,
         liveShare,
         livePublishStatus: {},
+        settings,
       })
     } else {
-      set({ matchHistory: history, playerPool, savedTeams, redoStack: [], liveShare, livePublishStatus: {} })
+      set({ matchHistory: history, playerPool, savedTeams, redoStack: [], liveShare, livePublishStatus: {}, settings })
     }
   },
 

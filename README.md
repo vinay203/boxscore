@@ -55,3 +55,5 @@ Links expire 48 hours after their last update. Anyone with the link can view the
 ### Using it
 
 Start the link from the scoring screen. Viewers can open it in any browser, and it keeps showing the final result until the link expires. Use **Stop sharing** in the live-link sheet to stop updating and remove the link.
+
+Regenerate the PWA icons from `public/favicon.svg` with `npm run generate-pwa-assets`.

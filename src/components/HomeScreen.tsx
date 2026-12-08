@@ -5,6 +5,10 @@ import { BottomSheet } from './ui/BottomSheet'
 import { Card } from './ui/Card'
 import { PageTransition } from './ui/PageTransition'
 import { useMatchStore } from '../store/matchStore'
+import { getBackupReminder } from '../settings/backupReminder'
+import { downloadHistoryBackup } from '../settings/backupDownload'
+import { SettingsSheet } from './SettingsSheet'
+import toast from 'react-hot-toast'
 
 export function HomeScreen() {
   const {
@@ -18,9 +22,24 @@ export function HomeScreen() {
     setSelectedHistoryMatchId,
     discardCurrentMatch,
     hasResumableMatch,
+    settings,
+    exportHistoryBackup,
+    markBackupDone,
+    snoozeBackupReminder,
   } = useMatchStore()
   const [inProgressSheetOpen, setInProgressSheetOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const lastMatch = matchHistory[0]
+  const backupReminder = getBackupReminder(matchHistory, settings)
+
+  const exportBackup = () => {
+    if (!downloadHistoryBackup(exportHistoryBackup())) {
+      toast.error('Could not export backup')
+      return
+    }
+    markBackupDone()
+    toast.success('Backup exported')
+  }
 
   const handleOpenLastMatch = () => {
     if (!lastMatch) return
@@ -66,6 +85,13 @@ export function HomeScreen() {
               </div>
             </Card>
           )}
+          {backupReminder.show && <Card className="mb-1 border-gray-200 bg-gray-50 p-3">
+            <p className="text-xs text-gray-600">{backupReminder.message}</p>
+            <div className="mt-2 flex gap-3">
+              <button type="button" onClick={exportBackup} className="text-xs font-medium text-gray-700 underline underline-offset-2 btn-press">Export</button>
+              <button type="button" onClick={() => snoozeBackupReminder()} className="text-xs font-medium text-gray-400 btn-press">Later</button>
+            </div>
+          </Card>}
           <Button fullWidth onClick={handleNewMatchClick}>New Match</Button>
           <Button fullWidth variant="secondary" onClick={() => { setSelectedHistoryMatchId(null); setScreen('history') }} className="flex items-center justify-center gap-2">
             <History size={16} /> Match History
@@ -97,6 +123,7 @@ export function HomeScreen() {
             </button>
           )}
           <p className="version">BoxScore v1.0</p>
+          <button type="button" onClick={() => setSettingsOpen(true)} className="text-xs text-gray-400 hover:text-gray-700 btn-press">Settings</button>
         </div>
       </PageTransition>
 
@@ -114,6 +141,7 @@ export function HomeScreen() {
           </Button>
         </div>
       </BottomSheet>
+      <SettingsSheet open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>
   )
 }
