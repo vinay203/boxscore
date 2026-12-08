@@ -210,8 +210,12 @@ describe('live snapshot, client, link, store, and publisher', () => {
     expect(started).toMatchObject({ ok: true, url: expect.stringContaining('#live=ABCDEFGH') })
     expect(storage.boxscore_live_share).toContain('ABCDEFGH')
     expect(JSON.parse(storage.boxscore_live_share!).token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(JSON.parse(storage.boxscore_live_share!).matchId).toBe((match as Match & { id: string }).id)
+    expect(useMatchStore.getState().livePublishStatus.lastOkAt).toBeTruthy()
+    expect(useMatchStore.getState().livePublishStatus.lastError).toBeUndefined()
     useMatchStore.getState().initApp()
     expect(useMatchStore.getState().liveShare?.id).toBe('ABCDEFGH')
+    expect(useMatchStore.getState().liveShare?.matchId).toBe((match as Match & { id: string }).id)
     await useMatchStore.getState().stopLiveShare()
     expect(useMatchStore.getState().liveShare).toBeNull()
     expect(storage.boxscore_live_share).toBeUndefined()
@@ -219,9 +223,13 @@ describe('live snapshot, client, link, store, and publisher', () => {
     storage.boxscore_live_share = '{bad'
     useMatchStore.getState().initApp()
     expect(useMatchStore.getState().liveShare).toBeNull()
+    storage.boxscore_live_share = JSON.stringify({ id: 'ABCDEFGH', token, startedAt: new Date().toISOString() })
+    useMatchStore.getState().initApp()
+    expect(useMatchStore.getState().liveShare).toBeNull()
     const noMatch = useMatchStore.getInitialState()
     useMatchStore.setState({ ...noMatch, match: null })
     expect(await useMatchStore.getState().startLiveShare()).toMatchObject({ ok: false })
+    expect(useMatchStore.getState().livePublishStatus.lastError).toBe('Start a match before sharing live')
   })
 
   it('clears expired links and publishes after scoring, immediately on completion, and not when not sharing', async () => {
@@ -238,7 +246,8 @@ describe('live snapshot, client, link, store, and publisher', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(fetchStub).toHaveBeenCalledTimes(1)
     cleanup()
-    useMatchStore.setState({ liveShare: { id: 'ABCDEFGH', token, startedAt: new Date().toISOString() } })
+    const matchId = (useMatchStore.getState().match as Match & { id: string }).id
+    useMatchStore.setState({ liveShare: { id: 'ABCDEFGH', token, matchId, startedAt: new Date().toISOString() } })
     fetchStub.mockImplementationOnce(async () => makeResponse(404, { error: 'Not found' }))
     await useMatchStore.getState().publishLive()
     expect(useMatchStore.getState().liveShare).toBeNull()
@@ -251,7 +260,7 @@ describe('live snapshot, client, link, store, and publisher', () => {
     expect(noShareFetch).not.toHaveBeenCalled()
     noShareCleanup()
 
-    useMatchStore.setState({ liveShare: { id: 'ABCDEFGH', token, startedAt: new Date().toISOString() } })
+    useMatchStore.setState({ liveShare: { id: 'ABCDEFGH', token, matchId, startedAt: new Date().toISOString() } })
     const immediateFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
       const payload = JSON.parse(String(init?.body)) as { snapshot?: LiveSnapshot }
       expect(payload.snapshot?.status).toBe('complete')
@@ -270,5 +279,55 @@ describe('live snapshot, client, link, store, and publisher', () => {
     expect(useMatchStore.getState().liveShare).not.toBeNull()
     completeCleanup()
     void match
+  })
+
+  it('binds sharing to one match and updates the connection status', async () => {
+    const firstMatch = matchSetup()
+    const firstMatchId = (firstMatch as Match & { id: string }).id
+    const fetchStub = vi.fn(async () => makeResponse(200, { id: 'ABCDEFGH' }))
+    vi.stubGlobal('fetch', fetchStub)
+    useMatchStore.setState({ liveShare: { id: 'ABCDEFGH', token, matchId: 'OTHER123', startedAt: new Date().toISOString() } })
+    await useMatchStore.getState().publishLive()
+    expect(fetchStub).not.toHaveBeenCalled()
+
+    useMatchStore.setState({ liveShare: { id: 'ABCDEFGH', token, matchId: firstMatchId, startedAt: new Date().toISOString() } })
+    await useMatchStore.getState().publishLive()
+    expect(useMatchStore.getState().livePublishStatus.lastOkAt).toBeTruthy()
+    fetchStub.mockImplementationOnce(async () => makeResponse(503, { error: 'Live sharing is not configured' }))
+    await useMatchStore.getState().publishLive()
+    const priorSuccess = useMatchStore.getState().livePublishStatus.lastOkAt
+    expect(useMatchStore.getState().livePublishStatus).toMatchObject({ lastOkAt: priorSuccess, lastError: 'Live sharing is not configured' })
+    await useMatchStore.getState().publishLive()
+    expect(useMatchStore.getState().livePublishStatus.lastError).toBeUndefined()
+
+    storage.boxscore_live_share = JSON.stringify(useMatchStore.getState().liveShare)
+    fetchStub.mockClear()
+    useMatchStore.getState().startMatch()
+    expect((useMatchStore.getState().match as Match & { id: string }).id).not.toBe(firstMatchId)
+    expect(useMatchStore.getState().liveShare).toBeNull()
+    expect(storage.boxscore_live_share).toBeUndefined()
+    expect(fetchStub).not.toHaveBeenCalled()
+  })
+
+  it('keeps the same match live link through finish and reopening', async () => {
+    const match = matchSetup(1)
+    const matchId = (match as Match & { id: string }).id
+    const fetchStub = vi.fn(async () => makeResponse(200, { id: 'ABCDEFGH' }))
+    vi.stubGlobal('fetch', fetchStub)
+    await useMatchStore.getState().startLiveShare()
+    useMatchStore.getState().endInningsEarly()
+    useMatchStore.getState().startSecondInnings()
+    const chaseMatch = useMatchStore.getState().match!
+    useMatchStore.getState().selectOpeningBatsmen(chaseMatch.team2.players[0]!.id, chaseMatch.team2.players[1]!.id)
+    useMatchStore.getState().selectBowler(chaseMatch.team1.players[0]!.id)
+    useMatchStore.getState().recordRun(1)
+    const finished = useMatchStore.getState()
+    const historyId = finished.matchHistory[0]!.id
+    expect(finished.liveShare?.matchId).toBe(matchId)
+    expect((finished.match as Match & { id: string }).id).toBe(matchId)
+    expect(useMatchStore.getState().reopenFinishedMatch(historyId)).toMatchObject({ ok: true })
+    await useMatchStore.getState().publishLive()
+    expect(useMatchStore.getState().liveShare?.matchId).toBe(matchId)
+    expect(fetchStub).toHaveBeenCalledTimes(2)
   })
 })

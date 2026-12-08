@@ -20,6 +20,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
+      workbox: { navigateFallbackDenylist: [/^\/api\//] },
       manifest: {
         name: 'BoxScore - Box Cricket Scorer',
         short_name: 'BoxScore',

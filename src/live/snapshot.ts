@@ -86,11 +86,18 @@ export function buildLiveSnapshot(
       firstInnings: first && firstTeam ? { teamName: firstTeam.name, runs: first.runs, wickets: first.wickets, oversDisplay: first.oversDisplay } : null,
       freeHit: derived.isFreeHitNext,
       recent: commentary.slice(-12).reverse().map((row) => row.text),
-      details: { ...(match.details?.venue ? { venue: match.details.venue } : {}), ...(match.details?.playedAt ? { playedOn: formatMatchDay(match.details.playedAt) } : {}) },
+      details: { ...(match.details?.venue ? { venue: match.details.venue } : {}), ...(match.details?.playedAt ? { playedOn: playedOn(match.details.playedAt) } : {}) },
       result,
       updatedAt: now.toISOString(),
     }
   } catch {
     return { ...MINIMAL_SNAPSHOT, updatedAt: Number.isNaN(now.getTime()) ? MINIMAL_SNAPSHOT.updatedAt : now.toISOString() }
   }
+}
+
+function playedOn(value: string): string {
+  const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return ''
+  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  return formatMatchDay(day)
 }

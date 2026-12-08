@@ -119,8 +119,9 @@ interface AppStore extends MatchState {
   playerPool: PoolPlayer[]
   savedTeams: SavedTeam[]
   selectedHistoryMatchId: string | null
-  liveShare: { id: string; token: string; startedAt: string } | null
+  liveShare: { id: string; token: string; startedAt: string; matchId: string } | null
   liveShareExpired: boolean
+  livePublishStatus: { lastOkAt?: string; lastError?: string }
 
   setScreen: (screen: Screen) => void
   setSelectedHistoryMatchId: (id: string | null) => void
@@ -249,9 +250,9 @@ function loadLiveShare(): AppStore['liveShare'] {
   try {
     const text = localStorage.getItem(LIVE_SHARE_KEY)
     if (!text) return null
-    const value = JSON.parse(text) as { id?: unknown; token?: unknown; startedAt?: unknown }
-    return typeof value.id === 'string' && typeof value.token === 'string'
-      ? { id: value.id, token: value.token, startedAt: typeof value.startedAt === 'string' ? value.startedAt : new Date().toISOString() }
+    const value = JSON.parse(text) as { id?: unknown; token?: unknown; startedAt?: unknown; matchId?: unknown }
+    return typeof value.id === 'string' && typeof value.token === 'string' && typeof value.matchId === 'string'
+      ? { id: value.id, token: value.token, matchId: value.matchId, startedAt: typeof value.startedAt === 'string' ? value.startedAt : new Date().toISOString() }
       : null
   } catch { return null }
 }
@@ -261,6 +262,10 @@ function saveLiveShare(value: AppStore['liveShare']): void {
     if (value) localStorage.setItem(LIVE_SHARE_KEY, JSON.stringify(value))
     else localStorage.removeItem(LIVE_SHARE_KEY)
   } catch { /* Live sharing should not prevent scoring. */ }
+}
+
+function getMatchId(match: Match | null): string | undefined {
+  return match ? (match as Match & { id?: string }).id : undefined
 }
 
 function createTeam(name: string, playerNames: string[]): Team {
@@ -514,6 +519,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
   selectedHistoryMatchId: null,
   liveShare: null,
   liveShareExpired: false,
+  livePublishStatus: {},
 
   setScreen: (screen) => set((state) => ({ screen, ...(state.screen === 'setup' && screen !== 'setup' ? { setupInitialStep: 1 } : {}) })),
   setSelectedHistoryMatchId: (id) => set({ selectedHistoryMatchId: id }),
@@ -717,12 +723,16 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     const playerPool = sortPlayerPool(loadPlayerPool())
     const savedTeams = loadSavedTeams()
     const current = loadCurrentMatch()
+    const currentMatch = current?.match && !getMatchId(current.match)
+      ? { ...current.match, id: generateId() } as Match
+      : current?.match
+    if (current && currentMatch && currentMatch !== current.match) persist({ ...current, match: currentMatch })
     const liveShare = loadLiveShare()
     const canResume = hasResumableMatch()
 
     if (current && canResume) {
       set({
-        match: current.match,
+        match: currentMatch,
         innings: current.innings,
         currentInningsIndex: current.currentInningsIndex,
         matchStatus: current.matchStatus,
@@ -732,25 +742,33 @@ export const useMatchStore = create<AppStore>((set, get) => ({
         playerPool,
         savedTeams,
         liveShare,
+        livePublishStatus: {},
       })
     } else {
-      set({ matchHistory: history, playerPool, savedTeams, redoStack: [], liveShare })
+      set({ matchHistory: history, playerPool, savedTeams, redoStack: [], liveShare, livePublishStatus: {} })
     }
   },
 
   startLiveShare: async () => {
     const state = get()
-    if (!state.match || !state.innings[state.currentInningsIndex] || (state.matchStatus !== 'live' && state.matchStatus !== 'innings_break')) {
-      return { ok: false, error: 'Start a match before sharing live' }
+    const fail = (error: string) => {
+      set({ livePublishStatus: { ...get().livePublishStatus, lastError: error } })
+      return { ok: false, error }
+    }
+    const matchId = getMatchId(state.match)
+    if (!state.match || !matchId || !state.innings[state.currentInningsIndex] || (state.matchStatus !== 'live' && state.matchStatus !== 'innings_break')) {
+      return fail('Start a match before sharing live')
     }
     const token = generateToken()
-    if (!token) return { ok: false, error: 'Could not create a secure live link' }
+    if (!token) return fail('Could not create a secure live link')
     const snapshot = buildLiveSnapshot(state.match, state.innings, state.currentInningsIndex, state.matchStatus)
     const published = await publishSnapshot(globalThis.fetch.bind(globalThis), { token, snapshot })
-    if (!published.ok) return { ok: false, error: published.error }
-    const liveShare = { id: published.id, token, startedAt: new Date().toISOString() }
+    if (!published.ok) return fail(published.error)
+    if (getMatchId(get().match) !== matchId) return fail('The match changed before sharing started')
+    const startedAt = new Date().toISOString()
+    const liveShare = { id: published.id, token, matchId, startedAt }
     saveLiveShare(liveShare)
-    set({ liveShare, liveShareExpired: false })
+    set({ liveShare, liveShareExpired: false, livePublishStatus: { lastOkAt: startedAt } })
     const origin = typeof location !== 'undefined' ? location.origin : ''
     return { ok: true, url: buildLiveUrl(origin, published.id) }
   },
@@ -759,15 +777,20 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     const liveShare = get().liveShare
     if (liveShare) await deleteLive(globalThis.fetch.bind(globalThis), liveShare)
     saveLiveShare(null)
-    set({ liveShare: null, liveShareExpired: false })
+    set({ liveShare: null, liveShareExpired: false, livePublishStatus: {} })
   },
 
   publishLive: async () => {
     const state = get()
-    if (!state.liveShare || !state.match || !state.innings[state.currentInningsIndex]) return
+    if (!state.liveShare || !state.match || getMatchId(state.match) !== state.liveShare.matchId || !state.innings[state.currentInningsIndex]) return
     const snapshot = buildLiveSnapshot(state.match, state.innings, state.currentInningsIndex, state.matchStatus)
     const result = await publishSnapshot(globalThis.fetch.bind(globalThis), { ...state.liveShare, snapshot })
-    if (!result.ok && (result.notFound || result.forbidden)) {
+    if (result.ok) {
+      set({ livePublishStatus: { lastOkAt: new Date().toISOString() } })
+      return
+    }
+    set({ livePublishStatus: { ...state.livePublishStatus, lastError: result.error } })
+    if (result.notFound || result.forbidden) {
       saveLiveShare(null)
       set({ liveShare: null, liveShareExpired: true })
     }
@@ -958,7 +981,8 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     const battingFirstId =
       setupDraft.tossChoice === 'bat' ? tossWinnerId : otherTeamId
 
-    const match: Match = {
+    const match: Match & { id: string } = {
+      id: generateId(),
       title: setupDraft.title || undefined,
       overs: setupDraft.overs,
       wicketLimit: setupDraft.wicketLimit,
@@ -1010,7 +1034,8 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     }
 
     persist(newState)
-    set({ ...newState, screen: 'live', redoStack: [], playerPool })
+    saveLiveShare(null)
+    set({ ...newState, screen: 'live', redoStack: [], playerPool, liveShare: null, liveShareExpired: false, livePublishStatus: {} })
     set({ setupInitialStep: 1 })
   },
 
@@ -1945,6 +1970,7 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     }
 
     const match = JSON.parse(JSON.stringify(historyEntry.match)) as Match
+    if (!getMatchId(match)) (match as Match & { id: string }).id = generateId()
     const innings = JSON.parse(JSON.stringify(historyEntry.innings)) as Innings[]
     const secondEvents = innings[1]!.events ?? []
     let lastIndex = -1

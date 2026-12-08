@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { Toaster } from 'react-hot-toast'
 import { HomeScreen } from './components/HomeScreen'
@@ -10,14 +10,27 @@ import { PlayersScreen } from './components/PlayersScreen'
 import { StatsScreen } from './components/StatsScreen'
 import { useMatchStore } from './store/matchStore'
 import { startLivePublisher } from './live/publisher'
+import { getLiveIdFromLocation } from './live/viewer'
+import { LiveViewScreen } from './components/LiveViewScreen'
 
 function App() {
   const { screen, initApp } = useMatchStore()
+  const [hash, setHash] = useState(() => typeof window === 'undefined' ? '' : window.location.hash)
+  const liveId = getLiveIdFromLocation(hash)
 
   useEffect(() => {
+    const onHashChange = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  useEffect(() => {
+    if (liveId) return
     initApp()
     return startLivePublisher()
-  }, [initApp])
+  }, [initApp, liveId])
+
+  if (liveId) return <LiveViewScreen id={liveId} />
 
   return (
     <div className="app-shell">

@@ -16,6 +16,7 @@ import { PageTransition } from './ui/PageTransition'
 import { ScorecardScreen } from './ScorecardScreen'
 import { BallEditorSheet, type EditableBall } from './BallEditorSheet'
 import { MatchSettingsSheet } from './MatchSettingsSheet'
+import { LiveShareSheet } from './LiveShareSheet'
 import { useMatchStore } from '../store/matchStore'
 import {
   getLiveInfo,
@@ -228,11 +229,13 @@ export function LiveScorerScreen() {
     endInningsEarly,
     changeBowlerRequest,
     resetToHome,
+    liveShare,
   } = useMatchStore()
 
   const [wicketOpen, setWicketOpen] = useState(false)
   const [ballLogOpen, setBallLogOpen] = useState(false)
   const [commentaryOpen, setCommentaryOpen] = useState(false)
+  const [liveShareOpen, setLiveShareOpen] = useState(false)
   const [ballEditor, setBallEditor] = useState<{ mode: 'edit' | 'insert'; eventId?: string; initial: EditableBall; index: number } | null>(null)
   const [editOpenersOpen, setEditOpenersOpen] = useState(false)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
@@ -265,6 +268,8 @@ export function LiveScorerScreen() {
   const [editNamesOpen, setEditNamesOpen] = useState(false)
 
   if (!match) return null
+
+  const liveShareMatches = liveShare?.matchId === (match as typeof match & { id?: string }).id
 
   const current = innings[currentInningsIndex]
   if (!current && matchStatus !== 'innings_break') return null
@@ -541,6 +546,10 @@ export function LiveScorerScreen() {
               Ball log
             </button>
             <button type="button" onClick={() => setCommentaryOpen(true)} className="top-bar-action btn-press">Commentary</button>
+            <button type="button" onClick={() => setLiveShareOpen(true)} className="top-bar-action btn-press">
+              {liveShareMatches && <span aria-hidden="true" className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-black" />}
+              Live link
+            </button>
             <button type="button" onClick={() => setShowScorecard(true)} className="top-bar-action btn-press">
               <BarChart3 size={14} /> Scorecard
             </button>
@@ -852,6 +861,7 @@ export function LiveScorerScreen() {
               : <p key={row.eventId} className={`text-xs ${row.isWicket || row.isBoundary ? 'font-bold text-gray-900' : 'text-gray-600'}`}><span className="text-gray-400 mr-2">{row.label}</span>{row.text}</p>)}
         </div>
       </BottomSheet>
+      <LiveShareSheet open={liveShareOpen} onClose={() => setLiveShareOpen(false)} />
 
       {ballEditor && current && <BallEditorSheet
         key={`${ballEditor.mode}-${ballEditor.eventId ?? 'top'}-${ballEditor.initial.bowlerId}`}

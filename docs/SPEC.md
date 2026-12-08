@@ -66,5 +66,5 @@ overs, wicketsPerInnings, playersPerTeam, freeHitAfterNoBall, freeHitAfterWide (
 [x] 11b match details, wicketkeeper, player of the match
 [x] 12a share match as text / image, share a match day
 [x] 12b live link backend (API + snapshot + publisher)
-[ ] 12c live link UI (share sheet + viewer page)
+[x] 12c live link UI (share sheet + viewer page)
 [ ] 13 Polish: wake lock, dark mode, charts (Manhattan/worm), PWA icons (192/512 PNG), backup reminder
