@@ -49,6 +49,7 @@ import {
 import { generateId } from '../utils/cricket'
 import { buildBackup, mergeBackup, parseBackup } from './backup'
 import { DEFAULT_APP_SETTINGS, loadSettings, normalizeSettings, saveSettings, setHapticsEnabled, type AppSettings } from '../settings/settings'
+import { applyTheme, resolveTheme, type ThemeDocument } from '../settings/theme'
 import { buildLiveSnapshot } from '../live/snapshot'
 import { publishSnapshot, deleteLive } from '../live/client'
 import { buildLiveUrl, generateToken } from '../live/link'
@@ -723,6 +724,10 @@ export const useMatchStore = create<AppStore>((set, get) => ({
     const settings = normalizeSettings({ ...get().settings, ...partial })
     saveSettings(settings)
     setHapticsEnabled(settings.haptics)
+    if (partial.theme !== undefined && typeof document !== 'undefined') {
+      const prefersDark = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches
+      applyTheme(document as unknown as ThemeDocument, resolveTheme(settings.theme, prefersDark))
+    }
     set({ settings })
   },
 

@@ -51,7 +51,7 @@ export function LiveShareSheet({ open, onClose }: Props) {
   return <BottomSheet open={open} onClose={onClose} title="Live link">
     {!liveShare ? <div className="space-y-3">
       {liveShareExpired && <p className="text-sm font-medium text-gray-700">Your live link expired. Start a new one.</p>}
-      <p className="text-sm" style={{ color: '#888' }}>Friends can watch the score on their phones. Anyone with the link can view it. The link expires 48 hours after the last update.</p>
+      <p className="text-sm" style={{ color: 'var(--text-3)' }}>Friends can watch the score on their phones. Anyone with the link can view it. The link expires 48 hours after the last update.</p>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <Button fullWidth disabled={starting} onClick={() => void begin()}>{starting ? 'Starting...' : 'Start live link'}</Button>
     </div> : <div className="space-y-3">
@@ -62,7 +62,7 @@ export function LiveShareSheet({ open, onClose }: Props) {
       {livePublishStatus.lastError
         ? <p className="text-xs font-medium text-gray-600">Waiting for connection - will retry</p>
         : livePublishStatus.lastOkAt
-          ? <p className="text-xs" style={{ color: '#999' }}>Connected - last update sent {describeUpdated(livePublishStatus.lastOkAt, now)}</p>
+          ? <p className="text-xs" style={{ color: 'var(--text-subtle)' }}>Connected - last update sent {describeUpdated(livePublishStatus.lastOkAt, now)}</p>
           : null}
     </div>}
   </BottomSheet>

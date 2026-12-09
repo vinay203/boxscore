@@ -72,13 +72,13 @@ export function HomeScreen() {
         <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
           <div className="brand-mark" aria-hidden="true">🏏</div>
           <h1 className="home-title mt-4">BoxScore</h1>
-          <p style={{ color: '#999', fontSize: '15px' }}>Score smarter, play harder</p>
+          <p style={{ color: 'var(--text-subtle)', fontSize: '15px' }}>Score smarter, play harder</p>
         </div>
 
         <div className="home-actions flex flex-col gap-3 pb-2">
           {showResumePrompt && (
             <Card className="mb-2">
-              <p className="text-sm font-medium mb-3" style={{ color: '#111' }}>You have a match in progress</p>
+              <p className="text-sm font-medium mb-3" style={{ color: 'var(--ink)' }}>You have a match in progress</p>
               <div className="flex gap-2">
                 <Button fullWidth onClick={resumeMatch}>Resume</Button>
                 <Button fullWidth variant="secondary" onClick={dismissResumePrompt}>Dismiss</Button>
@@ -112,8 +112,8 @@ export function HomeScreen() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="section-label mb-1">Last Match</p>
-                    <p className="font-semibold text-sm" style={{ color: '#111' }}>{lastMatch.resultText}</p>
-                    <p className="text-xs mt-1" style={{ color: '#999' }}>{lastMatch.team1Name} {lastMatch.team1Score} vs {lastMatch.team2Name} {lastMatch.team2Score}</p>
+                    <p className="font-semibold text-sm" style={{ color: 'var(--ink)' }}>{lastMatch.resultText}</p>
+                    <p className="text-xs mt-1" style={{ color: 'var(--text-subtle)' }}>{lastMatch.team1Name} {lastMatch.team1Score} vs {lastMatch.team2Name} {lastMatch.team2Score}</p>
                   </div>
                   <div className="text-gray-300 group-hover:text-gray-700 transition-colors">
                     <ChevronRight size={18} />

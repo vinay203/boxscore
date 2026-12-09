@@ -364,7 +364,7 @@ export function MatchHistoryDetailScreen({
         </>
       )}
       <BottomSheet open={showReopenConfirm} onClose={() => setShowReopenConfirm(false)} title="Reopen match">
-        <p className="text-sm mb-4" style={{ color: '#555' }}>Reopen this match? The last ball will be undone so you can fix it. It is removed from History until you finish it again.</p>
+        <p className="text-sm mb-4" style={{ color: 'var(--text-5)' }}>Reopen this match? The last ball will be undone so you can fix it. It is removed from History until you finish it again.</p>
         {reopenError && <p className="text-sm text-red-600 mb-3">{reopenError}</p>}
         <div className="flex gap-2">
           <Button fullWidth onClick={confirmReopen}>Reopen</Button>

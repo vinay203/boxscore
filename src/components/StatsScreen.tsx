@@ -105,7 +105,7 @@ export function StatsScreen() {
         </button>
 
         <div className="mb-4">
-          <h1 className="text-2xl font-bold" style={{ color: '#111' }}>Stats</h1>
+          <h1 className="text-2xl font-bold" style={{ color: 'var(--ink)' }}>Stats</h1>
           <p className="text-xs text-gray-400 mt-0.5">{matchHistory.length} finished match{matchHistory.length === 1 ? '' : 'es'}</p>
         </div>
 

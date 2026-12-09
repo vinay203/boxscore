@@ -86,26 +86,26 @@ export function BallEditorSheet(props: Props) {
   return <BottomSheet open={props.open} onClose={props.onClose} title={props.title}>
     <div className="space-y-3 max-h-[65dvh] overflow-y-auto">
       <div>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Delivery</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Delivery</p>
         <div className="grid grid-cols-2 gap-2">
           {choices.map(({ value, label }) => <button key={value} type="button" onClick={() => { setChoice(value); setRuns(null); if (value === 'wide') setBouncer(false); setError('') }} className={`toss-btn ${selectedChoice === value ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{label}</button>)}
         </div>
       </div>
       {(props.bouncersPerOver > 0 || props.initial.bouncer) && <button type="button" disabled={selectedChoice === 'wide'} onClick={() => setBouncer((value) => !value)} className={`toss-btn ${bouncer ? 'selected-fill' : ''} ${selectedChoice === 'wide' ? 'disabled' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>Bouncer</button>}
       <div>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Runs</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Runs</p>
         <div className="grid grid-cols-4 gap-2">
           {Array.from({ length: 8 - (byes ? 1 : 0) }, (_, index) => index + (byes ? 1 : 0)).map((value) => <button key={value} type="button" onClick={() => { setRuns(value); setError('') }} className={`toss-btn ${selectedRuns === value ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{value}</button>)}
         </div>
       </div>
       <div>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Bowler</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Bowler</p>
         <div className="grid grid-cols-2 gap-2">
           {props.bowlingTeam.players.map((player) => <button key={player.id} type="button" onClick={() => setBowlerId(player.id)} className={`toss-btn ${selectedBowler === player.id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{player.name}</button>)}
         </div>
       </div>
       <div>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Wicket</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Wicket</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setWicketKind('')} className={`toss-btn ${!currentKind ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>No wicket</button>
           {DISMISSAL_TYPES.map(({ type, label }) => <button key={type} type="button" disabled={!allowed.includes(type)} onClick={() => {
@@ -116,26 +116,26 @@ export function BallEditorSheet(props: Props) {
       </div>
       {!!currentKind && <>
         <div>
-          <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out batter</p>
+          <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Out batter</p>
           <div className="grid grid-cols-2 gap-2">
             {activePlayers.map((id) => <button key={id} type="button" onClick={() => setOutId(id)} className={`toss-btn ${wicketOutId === id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{props.battingTeam.players.find((p) => p.id === id)?.name ?? id}</button>)}
           </div>
         </div>
         {['caught', 'stumped', 'runOut'].includes(currentKind) && <div>
-          <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Fielder</p>
+          <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Fielder</p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setFielderId('')} className={`toss-btn ${!selectedFielder ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>Skip</button>
             {props.bowlingTeam.players.map((player) => <button key={player.id} type="button" onClick={() => setFielderId(player.id)} className={`toss-btn ${selectedFielder === player.id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{player.name}</button>)}
           </div>
         </div>}
         {['runOut', 'obstructingField'].includes(currentKind) && <div>
-          <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out at</p>
+          <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Out at</p>
           <div className="flex flex-wrap gap-2">
             {([['auto', 'Auto'], ['strikerEnd', "Striker's end"], ['nonStrikerEnd', "Non-striker's end"]] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setOutEnd(value)} className={`toss-btn ${outEnd === value ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>{label}</button>)}
           </div>
         </div>}
         <div>
-          <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Next batter</p>
+          <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Next batter</p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setNewBatterId('')} className={`toss-btn ${!selectedNewBatter ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>Skip</button>
             {props.availableBatters.map((player) => <button key={player.id} type="button" onClick={() => setNewBatterId(player.id)} className={`toss-btn ${selectedNewBatter === player.id ? 'selected' : ''}`} style={{ padding: '10px', fontSize: '13px' }}>{player.name}{player.status === 'retiredHurt' ? ' (retired hurt)' : ''}</button>)}

@@ -165,7 +165,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
     addName: string,
     setAddName: (value: string) => void,
   ) => <section className="space-y-2">
-    <h4 className="text-sm font-semibold" style={{ color: '#111' }}>{label}</h4>
+    <h4 className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>{label}</h4>
     <Input label="Team name" value={name} onChange={(event) => setName(event.target.value)} />
     <div className="space-y-2">
       {team.players.map((player, index) => {
@@ -173,7 +173,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
         const isJoker = player.id === match.joker?.playerId
         return <div key={player.id} className="flex items-center gap-2">
           <Input placeholder={`Player ${index + 1}`} value={playerNames[index] ?? player.name} onChange={(event) => changePlayerName(teamIndex, index, event.target.value)} />
-          <button type="button" disabled={involved || isJoker} onClick={() => handleRemove(team, player.id)} className="shrink-0 rounded-full w-8 h-8 text-sm font-semibold" style={{ color: involved || isJoker ? '#CCC' : '#777', background: involved || isJoker ? '#F5F5F5' : '#EEE' }} aria-label={`Remove ${player.name}`}>x</button>
+          <button type="button" disabled={involved || isJoker} onClick={() => handleRemove(team, player.id)} className="shrink-0 rounded-full w-8 h-8 text-sm font-semibold" style={{ color: involved || isJoker ? 'var(--text-disabled)' : 'var(--text-6)', background: involved || isJoker ? 'var(--soft)' : 'var(--soft-strong)' }} aria-label={`Remove ${player.name}`}>x</button>
         </div>
       })}
     </div>
@@ -199,7 +199,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
         </div>
       </Card>
       <Card>
-        <h4 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Match rules</h4>
+        <h4 className="text-sm font-semibold mb-2" style={{ color: 'var(--ink)' }}>Match rules</h4>
         <div className="flex flex-wrap gap-2 mb-2">
           {(['standard', 'gully', 'custom'] as const).map((preset) => <button key={preset} type="button" onClick={() => {
             if (preset === 'custom') return
@@ -226,7 +226,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
       {renderTeam(match.team1, 'Team 1', team1Name, setTeam1Name, team1Players, 1, addTeam1Name, setAddTeam1Name)}
       {renderTeam(match.team2, 'Team 2', team2Name, setTeam2Name, team2Players, 2, addTeam2Name, setAddTeam2Name)}
       <section className="space-y-3">
-        <h4 className="text-sm font-semibold" style={{ color: '#111' }}>Joker</h4>
+        <h4 className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>Joker</h4>
         {!match.joker ? (
           <>
             <Input label="Joker plays for both teams" value={jokerName} onChange={(event) => setJokerName(event.target.value)} />
@@ -254,7 +254,7 @@ export function MatchSettingsSheet({ open, match, innings, onClose }: Props) {
               <button type="button" onClick={() => setJokerCanBowl((value) => !value)} className={`toss-btn ${jokerCanBowl ? 'selected-fill' : ''}`}>Can bowl</button>
             </div>
             {isPlayerInvolved(innings, match.joker.playerId) && <p className="text-xs text-gray-400">Already played - turn off Can bat and Can bowl instead</p>}
-            <button type="button" disabled={isPlayerInvolved(innings, match.joker.playerId)} onClick={handleRemoveJoker} className="toss-btn" style={{ color: isPlayerInvolved(innings, match.joker.playerId) ? '#BBB' : '#555', background: isPlayerInvolved(innings, match.joker.playerId) ? '#F5F5F5' : undefined }}>Remove joker</button>
+            <button type="button" disabled={isPlayerInvolved(innings, match.joker.playerId)} onClick={handleRemoveJoker} className="toss-btn" style={{ color: isPlayerInvolved(innings, match.joker.playerId) ? 'var(--text-4)' : 'var(--text-5)', background: isPlayerInvolved(innings, match.joker.playerId) ? 'var(--soft)' : undefined }}>Remove joker</button>
           </>
         )}
       </section>

@@ -138,7 +138,7 @@ function OpeningBatsmenForm({
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Striker</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Striker</p>
         <div className="space-y-2 max-h-36 overflow-y-auto">
           {battingChoices.map((p) => (
             <button
@@ -148,14 +148,14 @@ function OpeningBatsmenForm({
               onClick={() => setSelectedStriker(p.id)}
               className={`sheet-option ${(selectedStriker || battingChoices[0]?.id) === p.id ? 'selected' : ''}`}
             >
-              <span className="font-medium" style={{ color: '#111' }}><PlayerNameLabel player={p} jokerId={jokerId} /></span>
-              {(selectedStriker || battingChoices[0]?.id) === p.id && <span style={{ fontSize: '12px', color: '#888' }}>Striker</span>}
+              <span className="font-medium" style={{ color: 'var(--ink)' }}><PlayerNameLabel player={p} jokerId={jokerId} /></span>
+              {(selectedStriker || battingChoices[0]?.id) === p.id && <span style={{ fontSize: '12px', color: 'var(--text-3)' }}>Striker</span>}
             </button>
           ))}
         </div>
       </div>
       <div>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Non-Striker</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Non-Striker</p>
         <div className="space-y-2 max-h-36 overflow-y-auto">
           {battingChoices.map((p) => (
             <button
@@ -165,8 +165,8 @@ function OpeningBatsmenForm({
               onClick={() => setSelectedNonStriker(p.id)}
               className={`sheet-option ${(selectedNonStriker || battingChoices[1]?.id) === p.id ? 'selected' : ''}`}
             >
-              <span className="font-medium" style={{ color: '#111' }}><PlayerNameLabel player={p} jokerId={jokerId} /></span>
-              {(selectedNonStriker || battingChoices[1]?.id) === p.id && <span style={{ fontSize: '12px', color: '#888' }}>Non-Striker</span>}
+              <span className="font-medium" style={{ color: 'var(--ink)' }}><PlayerNameLabel player={p} jokerId={jokerId} /></span>
+              {(selectedNonStriker || battingChoices[1]?.id) === p.id && <span style={{ fontSize: '12px', color: 'var(--text-3)' }}>Non-Striker</span>}
             </button>
           ))}
         </div>
@@ -533,13 +533,13 @@ export function LiveScorerScreen() {
             Home
           </button>
         </div>
-        <h2 className="text-xl font-bold mb-4" style={{ color: '#111' }}>Innings Break</h2>
+        <h2 className="text-xl font-bold mb-4" style={{ color: 'var(--ink)' }}>Innings Break</h2>
         <Card className="mb-4">
-          <p className="text-sm mb-2" style={{ color: '#999' }}>1st Innings Complete</p>
-          <p className="text-2xl font-bold" style={{ color: '#111' }}>
+          <p className="text-sm mb-2" style={{ color: 'var(--text-subtle)' }}>1st Innings Complete</p>
+          <p className="text-2xl font-bold" style={{ color: 'var(--ink)' }}>
             {getTeamById(match, firstInnings.battingTeamId).name} {score} / {wkts}
           </p>
-          <p className="text-sm mt-1" style={{ color: '#888' }}>Target: {score + 1} runs</p>
+          <p className="text-sm mt-1" style={{ color: 'var(--text-3)' }}>Target: {score + 1} runs</p>
         </Card>
         <ScorecardScreen embedded />
         <Button fullWidth variant="secondary" className="mt-4" onClick={undoLastBall}>Undo last ball</Button>
@@ -592,7 +592,7 @@ export function LiveScorerScreen() {
           <p className="section-label">This over</p>
           <div className="over-strip min-h-[30px]">
             {overBalls.length === 0
-              ? <span className="text-xs" style={{ color: '#DDD' }}>—</span>
+              ? <span className="text-xs" style={{ color: 'var(--text-pale)' }}>—</span>
               : overBalls.map((b, i) => <BallDot key={i} ball={b} />)
             }
           </div>
@@ -603,11 +603,11 @@ export function LiveScorerScreen() {
           <div className="flex items-center justify-between mb-2">
             <p className="section-label mb-0">Batting</p>
             <div className="flex gap-1">
-              <button type="button" disabled={!nonStrikerId} onClick={swapBatsmen} className="action-btn" style={!nonStrikerId ? { color: '#BBB', background: '#F5F5F5' } : undefined} title="Swap Striker & Non-Striker">
+              <button type="button" disabled={!nonStrikerId} onClick={swapBatsmen} className="action-btn" style={!nonStrikerId ? { color: 'var(--text-4)', background: 'var(--soft)' } : undefined} title="Swap Striker & Non-Striker">
                 <ArrowLeftRight size={11} /> Swap
               </button>
               {remainingBatsmen.length > 0 && (
-                <button type="button" disabled={!nonStrikerId} onClick={() => openRetireModal(true)} className="action-btn" style={!nonStrikerId ? { color: '#BBB', background: '#F5F5F5' } : undefined} title="Retire / Switch Batter">
+                <button type="button" disabled={!nonStrikerId} onClick={() => openRetireModal(true)} className="action-btn" style={!nonStrikerId ? { color: 'var(--text-4)', background: 'var(--soft)' } : undefined} title="Retire / Switch Batter">
                   <UserCheck size={11} /> Switch Batter
                 </button>
               )}
@@ -668,13 +668,13 @@ export function LiveScorerScreen() {
               {bowlerStats?.economy.toFixed(1) ?? '0.0'}
             </span>
           </div>
-          {bouncerCount.limit > 0 && <p className="px-3 pb-2 text-xs" style={{ color: bouncerCount.limitReached ? '#555' : '#999' }}>Bouncers this over: {bouncerCount.count}/{bouncerCount.limit}{bouncerCount.limitReached ? ' (limit reached)' : ''}</p>}
+          {bouncerCount.limit > 0 && <p className="px-3 pb-2 text-xs" style={{ color: bouncerCount.limitReached ? 'var(--text-5)' : 'var(--text-subtle)' }}>Bouncers this over: {bouncerCount.count}/{bouncerCount.limit}{bouncerCount.limitReached ? ' (limit reached)' : ''}</p>}
         </Card>
 
         {/* Scoring buttons container */}
         <div className="space-y-3">
           {selectedModifier && (
-            <p className="text-center text-xs" style={{ color: '#777' }}>
+            <p className="text-center text-xs" style={{ color: 'var(--text-6)' }}>
               {fullModifierCaption} · Tap the runs to confirm
             </p>
           )}
@@ -754,8 +754,8 @@ export function LiveScorerScreen() {
                 }}
                 className={`sheet-option ${disabled ? 'disabled' : 'btn-press'}`}
               >
-                <span className="font-medium" style={{ color: '#111' }}><PlayerNameLabel player={player} jokerId={match.joker?.playerId} /></span>
-                <span className="text-xs" style={{ color: '#999' }}>
+                <span className="font-medium" style={{ color: 'var(--ink)' }}><PlayerNameLabel player={player} jokerId={match.joker?.playerId} /></span>
+                <span className="text-xs" style={{ color: 'var(--text-subtle)' }}>
                   {oversText} · {stats?.runs ?? 0}r · {stats?.wickets ?? 0}w
                 </span>
               </button>
@@ -767,10 +767,10 @@ export function LiveScorerScreen() {
 
       {/* Switch / Retire Batter Modal */}
       <BottomSheet open={retireOpen} onClose={() => setRetireOpen(false)} title="Switch / Retire Batter">
-        <p className="text-sm mb-3" style={{ color: '#777' }}>
+        <p className="text-sm mb-3" style={{ color: 'var(--text-6)' }}>
           Voluntarily switch out a batter without adding a wicket.
         </p>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Who is stepping down?</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Who is stepping down?</p>
         <div className="flex gap-2 mb-4">
           <button
             type="button"
@@ -788,7 +788,7 @@ export function LiveScorerScreen() {
           </button>}
         </div>
 
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>New Batter Coming In</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>New Batter Coming In</p>
         <select
           value={retireNewBatsmanId}
           onChange={(e) => setRetireNewBatsmanId(e.target.value)}
@@ -813,7 +813,7 @@ export function LiveScorerScreen() {
       <BottomSheet open={ballLogOpen} onClose={closeBallLog} title="Ball log">
         <button type="button" className="action-btn mb-2" onClick={() => openInsertEditor(null, (current?.events ?? []).findIndex((event) => event.type === 'openers') + 1)}>Insert ball after openers</button>
         <div className="overflow-y-auto" style={{ maxHeight: 'calc(100dvh - 170px)' }}>
-          {!(derived?.balls.length) && <p className="text-sm py-2" style={{ color: '#999' }}>No balls yet</p>}
+          {!(derived?.balls.length) && <p className="text-sm py-2" style={{ color: 'var(--text-subtle)' }}>No balls yet</p>}
           {orderedLogGroups.map(([over, entries]) => (
             <section key={over} className="mb-3">
               <p className="section-label mb-1">Over {over + 1}</p>
@@ -927,7 +927,7 @@ export function LiveScorerScreen() {
 
       {/* Wicket modal */}
       <BottomSheet open={wicketOpen} onClose={() => setWicketOpen(false)} title="Wicket">
-        {fullWicketModifierCaption && <p className="text-sm mb-3" style={{ color: '#777' }}>{fullWicketModifierCaption}</p>}
+        {fullWicketModifierCaption && <p className="text-sm mb-3" style={{ color: 'var(--text-6)' }}>{fullWicketModifierCaption}</p>}
         <div className="grid grid-cols-2 gap-2 mb-4">
           {DISMISSAL_TYPES.map((d) => (
             <button key={d.type} type="button" disabled={!allowedPendingWickets.includes(d.type)} onClick={() => { setWicketType(d.type); setOutBatsmanId(strikerId); setFielderId(getStumpedFielderPreselect(d.type, bowlingTeam)) }}
@@ -936,7 +936,7 @@ export function LiveScorerScreen() {
             </button>
           ))}
         </div>
-        <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out batsman</p>
+        <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Out batsman</p>
         <div className="flex gap-2 mb-4">
           {(isStrikerOnlyWicket ? [strikerId] : [strikerId, nonStrikerId]).filter(Boolean).map((id) => (
             <button key={id} type="button" onClick={() => setOutBatsmanId(id)}
@@ -947,7 +947,7 @@ export function LiveScorerScreen() {
         </div>
         {(['caught', 'stumped', 'runOut'].includes(effectiveWicketType)) && (
           <>
-            <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>{effectiveWicketType === 'stumped' ? 'Wicketkeeper' : 'Fielder'}</p>
+            <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>{effectiveWicketType === 'stumped' ? 'Wicketkeeper' : 'Fielder'}</p>
             <div className="flex flex-wrap gap-2 mb-4">
               <button type="button" onClick={() => setFielderId('')} className={`toss-btn ${!fielderId ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>Skip</button>
               {bowlingTeam.players.filter((player) => effectiveWicketType !== 'caught' || player.id !== current.currentBowlerId).map((player) => (
@@ -961,7 +961,7 @@ export function LiveScorerScreen() {
         )}
         {effectiveWicketType === 'runOut' && (
           <>
-            <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Runs completed</p>
+            <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Runs completed</p>
             <div className="flex gap-2 mb-4">
               {(selectedBye ? [1, 2, 3] : [0, 1, 2, 3]).map((runs) => (
                 <button key={runs} type="button" onClick={() => setCompletedRuns(runs)} className={`toss-btn ${wicketRuns === runs ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>{runs}</button>
@@ -970,14 +970,14 @@ export function LiveScorerScreen() {
           </>
         )}
         {nonStrikerId && ['runOut', 'obstructingField'].includes(effectiveWicketType) && <>
-          <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Out at</p>
+          <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Out at</p>
           <div className="flex flex-wrap gap-2 mb-4">
             {[['Auto', undefined], ["Striker's end", 'strikerEnd'], ["Non-striker's end", 'nonStrikerEnd']].map(([label, value]) => <button key={label} type="button" onClick={() => setOutEnd(value as 'strikerEnd' | 'nonStrikerEnd' | undefined)} className={`toss-btn ${outEnd === value ? 'selected' : ''}`} style={{ padding: '8px 12px', fontSize: '12px' }}>{label}</button>)}
           </div>
         </>}
         {remainingBatsmen.length > 0 && (
           <>
-            <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>New batsman</p>
+            <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>New batsman</p>
             <select value={newBatsmanId || remainingBatsmen[0]?.id} onChange={(e) => setNewBatsmanId(e.target.value)} className="w-full rounded-xl py-3 px-4 mb-4" style={{ fontSize: '14px' }}>
               {remainingBatsmen.map((p) => <option key={p.id} value={p.id}>{playerNameWithRole(p, match.joker?.playerId)}</option>)}
             </select>
@@ -992,7 +992,7 @@ export function LiveScorerScreen() {
       </BottomSheet>
 
       <BottomSheet open={moreRunsOpen} onClose={() => setMoreRunsOpen(false)} title="More runs">
-        <p className="text-sm mb-2" style={{ color: '#777' }}>{fullModifierCaption || 'Runs off the bat'}</p>
+        <p className="text-sm mb-2" style={{ color: 'var(--text-6)' }}>{fullModifierCaption || 'Runs off the bat'}</p>
         <div className="flex items-center justify-center gap-5 mb-4"><button type="button" className="toss-btn" onClick={() => setMoreRuns((value) => Math.max(selectedBye ? 1 : 0, value - 1))}>−</button><strong className="text-xl">{moreRuns}</strong><button type="button" className="toss-btn" onClick={() => setMoreRuns((value) => Math.min(12, value + 1))}>+</button></div>
         <Button fullWidth onClick={() => { handleRun(moreRuns); setMoreRunsOpen(false) }}>Confirm</Button>
       </BottomSheet>
@@ -1006,7 +1006,7 @@ export function LiveScorerScreen() {
 
       {/* End innings confirmation */}
       <BottomSheet open={confirmEndInnings} onClose={() => setConfirmEndInnings(false)} title="End Innings?">
-        <p className="text-sm mb-4" style={{ color: '#888' }}>End this innings early? This cannot be undone.</p>
+        <p className="text-sm mb-4" style={{ color: 'var(--text-3)' }}>End this innings early? This cannot be undone.</p>
         <div className="flex gap-2">
           <Button fullWidth variant="secondary" onClick={() => setConfirmEndInnings(false)}>Cancel</Button>
           <Button fullWidth variant="danger" onClick={() => { setConfirmEndInnings(false); endInningsEarly() }}>End Innings</Button>

@@ -28,8 +28,14 @@ describe('settings storage and backup reminders', () => {
     expect(loadSettings()).toEqual(DEFAULT_APP_SETTINGS)
     storage[SETTINGS_KEY] = JSON.stringify({ keepAwake: false })
     expect(loadSettings()).toEqual({ ...DEFAULT_APP_SETTINGS, keepAwake: false })
-    storage[SETTINGS_KEY] = JSON.stringify({ schemaVersion: 1, settings: { haptics: false, backupReminderDays: 7, keepAwake: 'no', lastBackupAt: 'bad' } })
-    expect(loadSettings()).toEqual({ ...DEFAULT_APP_SETTINGS, haptics: false, backupReminderDays: 7 })
+    storage[SETTINGS_KEY] = JSON.stringify({ schemaVersion: 1, settings: { haptics: false, backupReminderDays: 7, theme: 'dark', keepAwake: 'no', lastBackupAt: 'bad' } })
+    expect(loadSettings()).toEqual({ ...DEFAULT_APP_SETTINGS, haptics: false, backupReminderDays: 7, theme: 'dark' })
+    for (const theme of ['system', 'light', 'dark'] as const) {
+      storage[SETTINGS_KEY] = JSON.stringify({ theme })
+      expect(loadSettings().theme).toBe(theme)
+    }
+    storage[SETTINGS_KEY] = JSON.stringify({ theme: 'sepia' })
+    expect(loadSettings().theme).toBe('system')
     expect(saveSettings({ ...DEFAULT_APP_SETTINGS, keepAwake: false })).toBe(true)
     expect(JSON.parse(storage[SETTINGS_KEY]!)).toEqual({ schemaVersion: 1, settings: { ...DEFAULT_APP_SETTINGS, keepAwake: false } })
   })
@@ -50,8 +56,8 @@ describe('settings storage and backup reminders', () => {
 
   it('updates, marks and snoozes settings and reloads them in initApp', () => {
     const store = useMatchStore.getState()
-    store.updateSettings({ keepAwake: false, haptics: false, backupReminderDays: 7 })
-    expect(useMatchStore.getState().settings).toMatchObject({ keepAwake: false, haptics: false, backupReminderDays: 7 })
+    store.updateSettings({ keepAwake: false, haptics: false, backupReminderDays: 7, theme: 'dark' })
+    expect(useMatchStore.getState().settings).toMatchObject({ keepAwake: false, haptics: false, backupReminderDays: 7, theme: 'dark' })
     store.snoozeBackupReminder(3)
     expect(Date.parse(useMatchStore.getState().settings.backupSnoozedUntil!)).toBeGreaterThan(Date.now())
     store.markBackupDone()
@@ -59,7 +65,7 @@ describe('settings storage and backup reminders', () => {
     expect(useMatchStore.getState().settings.backupSnoozedUntil).toBeUndefined()
     useMatchStore.setState({ settings: { ...DEFAULT_APP_SETTINGS } })
     useMatchStore.getState().initApp()
-    expect(useMatchStore.getState().settings).toMatchObject({ keepAwake: false, haptics: false, backupReminderDays: 7 })
+    expect(useMatchStore.getState().settings).toMatchObject({ keepAwake: false, haptics: false, backupReminderDays: 7, theme: 'dark' })
   })
 
   it('shows reminders only for enabled, populated, due, unsnoozed history with newer matches', () => {

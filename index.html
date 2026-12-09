@@ -7,6 +7,21 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#FAFAFA" />
+    <script>
+      let initialTheme;
+      try {
+        const saved = JSON.parse(localStorage.getItem('boxscore_settings') || '{}');
+        const settings = saved.settings || saved;
+        initialTheme = settings.theme === 'dark' || settings.theme === 'light'
+          ? settings.theme
+          : undefined;
+      } catch { /* Follow the system preference when saved settings cannot be read. */ }
+      if (initialTheme !== 'dark' && initialTheme !== 'light') {
+        try { initialTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
+        catch { initialTheme = 'light' }
+      }
+      document.documentElement.dataset.theme = initialTheme;
+    </script>
     <meta name="description" content="BoxScore - Your pocket cricket scorer" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

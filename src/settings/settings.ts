@@ -1,9 +1,11 @@
 export type BackupReminderDays = 0 | 7 | 14 | 30
+export type ThemeSetting = 'system' | 'light' | 'dark'
 
 export interface AppSettings {
   keepAwake: boolean
   haptics: boolean
   backupReminderDays: BackupReminderDays
+  theme: ThemeSetting
   lastBackupAt?: string
   backupSnoozedUntil?: string
 }
@@ -13,6 +15,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   keepAwake: true,
   haptics: true,
   backupReminderDays: 14,
+  theme: 'system',
 }
 
 let hapticsEnabled = DEFAULT_APP_SETTINGS.haptics
@@ -35,6 +38,7 @@ export function normalizeSettings(value: unknown): AppSettings {
     backupReminderDays: reminderDays === 0 || reminderDays === 7 || reminderDays === 14 || reminderDays === 30
       ? reminderDays
       : DEFAULT_APP_SETTINGS.backupReminderDays,
+    theme: source.theme === 'light' || source.theme === 'dark' || source.theme === 'system' ? source.theme : 'system',
   }
   if (typeof source.lastBackupAt === 'string' && Number.isFinite(Date.parse(source.lastBackupAt))) settings.lastBackupAt = source.lastBackupAt
   if (typeof source.backupSnoozedUntil === 'string' && Number.isFinite(Date.parse(source.backupSnoozedUntil))) settings.backupSnoozedUntil = source.backupSnoozedUntil

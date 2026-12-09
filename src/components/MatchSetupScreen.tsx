@@ -215,7 +215,7 @@ export function MatchSetupScreen() {
 
       {setupStep === 1 && (
         <Card>
-          <h2 className="text-lg font-bold mb-4" style={{ color: '#111' }}>Match Settings</h2>
+          <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--ink)' }}>Match Settings</h2>
           <Input
             label="Match title (optional)"
             placeholder="Sunday Box Cricket"
@@ -237,7 +237,7 @@ export function MatchSetupScreen() {
             <Stepper label="Players per team" value={setupDraft.playersPerTeam} onChange={handlePlayersChange} min={3} max={11} />
           </div>
           <Card className="mt-4">
-            <h3 className="text-sm font-semibold mb-2" style={{ color: '#111' }}>Match rules</h3>
+            <h3 className="text-sm font-semibold mb-2" style={{ color: 'var(--ink)' }}>Match rules</h3>
             <div className="flex flex-wrap gap-2 mb-2">
               {(['standard', 'gully', 'custom'] as const).map((preset) => <button key={preset} type="button" onClick={() => { if (preset !== 'custom') applyPresetToDraft(preset) }} className={`toss-btn ${detectPreset(setupDraft) === preset ? 'selected' : ''}`}>{preset[0]!.toUpperCase() + preset.slice(1)}</button>)}
             </div>
@@ -263,7 +263,7 @@ export function MatchSetupScreen() {
 
       {setupStep === 2 && (
         <Card>
-          <h2 className="text-lg font-bold mb-4" style={{ color: '#111' }}>Team 1 Setup</h2>
+          <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--ink)' }}>Team 1 Setup</h2>
           <Input label="Team name" placeholder="Team Alpha" value={setupDraft.team1Name} onChange={(e) => updateSetupDraft({ team1Name: e.target.value })} />
           {renderPlayerSetup(1)}
           <Button fullWidth className="mt-6 flex items-center justify-center gap-2" disabled={!canProceedStep2} onClick={() => setSetupStep(3)}>
@@ -275,13 +275,13 @@ export function MatchSetupScreen() {
       {setupStep === 3 && (
         <>
           <Card className="mb-4">
-            <h2 className="text-lg font-bold mb-4" style={{ color: '#111' }}>Team 2 Setup</h2>
+            <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--ink)' }}>Team 2 Setup</h2>
             <Input label="Team name" placeholder="Team Beta" value={setupDraft.team2Name} onChange={(e) => updateSetupDraft({ team2Name: e.target.value })} />
             {renderPlayerSetup(2)}
           </Card>
 
           <Card className="mb-4">
-            <h2 className="text-lg font-bold mb-3" style={{ color: '#111' }}>Joker (optional)</h2>
+            <h2 className="text-lg font-bold mb-3" style={{ color: 'var(--ink)' }}>Joker (optional)</h2>
             <Input label="Joker plays for both teams" placeholder="Player name" value={setupDraft.jokerName} onChange={(event) => updateSetupDraft({ jokerName: event.target.value })} />
             {playerPool.length > 0 && (
               <div className="mt-3">
@@ -301,19 +301,19 @@ export function MatchSetupScreen() {
           </Card>
 
           <Card>
-            <h2 className="text-lg font-bold mb-4" style={{ color: '#111' }}>Toss</h2>
+            <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--ink)' }}>Toss</h2>
             <div className="flex flex-col items-center gap-4 py-3">
               <button type="button" onClick={flipCoin} disabled={flipping} className={`coin-button btn-press ${flipping || coinFlipped ? 'coin-flip' : ''}`}>
                 <span aria-hidden="true">🪙</span>
               </button>
-              <p className="text-sm" style={{ color: '#999' }}>
+              <p className="text-sm" style={{ color: 'var(--text-subtle)' }}>
                 {flipping ? 'Flipping...' : coinResult ? `Team ${coinResult} won the toss` : 'Tap to flip coin'}
               </p>
             </div>
 
             {coinResult && (
               <div className="mt-2">
-                <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Who won the toss?</p>
+                <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Who won the toss?</p>
                 <div className="flex gap-2 mb-4">
                   <button type="button" onClick={() => updateSetupDraft({ tossWinnerTeam: 1 })} className={`toss-btn ${setupDraft.tossWinnerTeam === 1 ? 'selected' : ''}`}>
                     {setupDraft.team1Name || 'Team 1'}
@@ -322,7 +322,7 @@ export function MatchSetupScreen() {
                     {setupDraft.team2Name || 'Team 2'}
                   </button>
                 </div>
-                <p className="text-sm font-medium mb-2" style={{ color: '#111' }}>Elected to</p>
+                <p className="text-sm font-medium mb-2" style={{ color: 'var(--ink)' }}>Elected to</p>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => updateSetupDraft({ tossChoice: 'bat' })} className={`toss-btn ${setupDraft.tossChoice === 'bat' ? 'selected-fill' : ''}`}>
                     Bat first

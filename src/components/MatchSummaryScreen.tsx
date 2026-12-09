@@ -99,7 +99,7 @@ export function MatchSummaryScreen() {
         </div>
         <Trophy
           className="w-9 h-9 mx-auto mb-3"
-          style={{ color: '#fff', opacity: 0.8 }}
+          style={{ color: 'var(--on-ink)', opacity: 0.8 }}
         />
         <p className="team-label mb-2">
           {result.winnerName ? result.winnerName : 'Final result'}
@@ -111,14 +111,14 @@ export function MatchSummaryScreen() {
       <Card className="potm-card mb-4">
         <p
           className="text-xs font-medium uppercase mb-2"
-          style={{ color: '#BBB' }}
+          style={{ color: 'var(--text-4)' }}
         >
           Player of the Match: {potm.name} - {potm.stat} ({potm.points} pts)
         </p>
-        <p className="font-bold text-lg" style={{ color: '#111' }}>
+        <p className="font-bold text-lg" style={{ color: 'var(--ink)' }}>
           {potm.name}
         </p>
-        <p className="text-sm" style={{ color: '#888' }}>
+        <p className="text-sm" style={{ color: 'var(--text-3)' }}>
           {potm.teamName}
         </p>
         {match.details && <p className="text-xs text-gray-500 mt-2">{[formatMatchDay(getMatchDay({ date: match.details.playedAt ?? new Date().toISOString() } as never)), match.details.venue, match.details.umpire ? `Umpire: ${match.details.umpire}` : '', match.details.scorer ? `Scorer: ${match.details.scorer}` : ''].filter(Boolean).join(' - ')}</p>}
@@ -136,21 +136,21 @@ export function MatchSummaryScreen() {
               className="w-full flex items-center justify-between p-4 text-left btn-press"
             >
               <div>
-                <p className="font-semibold" style={{ color: '#111' }}>
+                <p className="font-semibold" style={{ color: 'var(--ink)' }}>
                   {team.name}
                 </p>
-                <p className="text-sm" style={{ color: '#888' }}>
+                <p className="text-sm" style={{ color: 'var(--text-3)' }}>
                   {summary.runs} / {summary.wickets} — Innings {i + 1}
                 </p>
               </div>
               {expanded ? (
-                <ChevronUp size={18} style={{ color: '#BBB' }} />
+                <ChevronUp size={18} style={{ color: 'var(--text-4)' }} />
               ) : (
-                <ChevronDown size={18} style={{ color: '#BBB' }} />
+                <ChevronDown size={18} style={{ color: 'var(--text-4)' }} />
               )}
             </button>
             {expanded && (
-              <div style={{ borderTop: '1px solid #F0F0F0' }}>
+              <div style={{ borderTop: '1px solid var(--line)' }}>
                 <ScorecardScreen embedded inningsIndex={i} />
               </div>
             )}
@@ -176,7 +176,7 @@ export function MatchSummaryScreen() {
         {finishedEntry && isTiedMatch(finishedEntry) && <Button fullWidth variant="secondary" onClick={beginSuperOver}>Start Super Over</Button>}
       </div>
       <BottomSheet open={reopenOpen} onClose={() => setReopenOpen(false)} title="Reopen match">
-        <p className="text-sm mb-4" style={{ color: '#555' }}>Reopen this match? The last ball will be undone so you can fix it. It is removed from History until you finish it again.</p>
+        <p className="text-sm mb-4" style={{ color: 'var(--text-5)' }}>Reopen this match? The last ball will be undone so you can fix it. It is removed from History until you finish it again.</p>
         {reopenError && <p className="text-sm text-red-600 mb-3">{reopenError}</p>}
         <div className="flex gap-2">
           <Button fullWidth onClick={confirmReopen}>Reopen</Button>

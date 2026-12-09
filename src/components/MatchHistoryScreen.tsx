@@ -111,7 +111,7 @@ export function MatchHistoryScreen() {
 
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-2xl font-bold" style={{ color: '#111' }}>
+          <h1 className="text-2xl font-bold" style={{ color: 'var(--ink)' }}>
             Match History
           </h1>
           <p className="text-xs text-gray-400 mt-0.5">

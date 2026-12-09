@@ -93,7 +93,7 @@ export function LiveViewScreen({ id }: Props) {
       <p className="section-label">This over</p>
       <div className="over-strip">
         {model.thisOver.map((ball, index) => <span key={`${index}-${ball}`} className={`ball-dot ${dotClass(ball)}${ball.length > 2 ? ' ball-dot--long' : ''}`}>{ball}</span>)}
-        {model.freeHit && <span className="target-pill mt-0 self-center" style={{ background: '#111', borderColor: '#111', color: '#fff' }}>FREE HIT</span>}
+        {model.freeHit && <span className="target-pill mt-0 self-center" style={{ background: 'var(--ink)', borderColor: 'var(--ink)', color: 'var(--on-ink)' }}>FREE HIT</span>}
       </div>
     </Card>
 

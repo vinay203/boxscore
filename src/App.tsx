@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { getLiveIdFromLocation } from './live/viewer'
+import { startThemeSync } from './settings/theme'
 
 const ScorerApp = lazy(() => import('./ScorerApp'))
 const LiveViewScreen = lazy(() => import('./components/LiveViewScreen').then((module) => ({ default: module.LiveViewScreen })))
@@ -17,6 +18,8 @@ function App() {
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+
+  useEffect(() => startThemeSync(), [])
 
   return <Suspense fallback={<LoadingScreen />}>
     {liveId ? <LiveViewScreen id={liveId} /> : <ScorerApp />}

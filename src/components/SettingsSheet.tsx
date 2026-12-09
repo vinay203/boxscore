@@ -27,6 +27,12 @@ export function SettingsSheet({ open, onClose }: Props) {
   return <BottomSheet open={open} onClose={onClose} title="Settings">
     <div className="space-y-4">
       <div>
+        <p className="text-xs font-medium text-gray-500 mb-2">Appearance</p>
+        <div className="flex flex-wrap gap-2">
+          {(['system', 'light', 'dark'] as const).map((theme) => <button key={theme} type="button" aria-pressed={settings.theme === theme} onClick={() => updateSettings({ theme })} className={`toss-btn ${settings.theme === theme ? 'selected' : ''}`}>{theme === 'system' ? 'System' : theme === 'light' ? 'Light' : 'Dark'}</button>)}
+        </div>
+      </div>
+      <div>
         <p className="text-xs font-medium text-gray-500 mb-2">Scoring</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={settings.keepAwake} onClick={() => updateSettings({ keepAwake: !settings.keepAwake })} className={`toss-btn ${settings.keepAwake ? 'selected' : ''}`}>Keep screen on while scoring</button>
