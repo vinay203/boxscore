@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 // @ts-expect-error Node's fs module is available to Vitest tests.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { DEFAULT_APP_SETTINGS } from '../settings'
-import { applyTheme, resolveTheme, startThemeSync, type ThemeDocument, type ThemeSyncDependencies } from '../theme'
+import { applyTheme, resolveInitialTheme, resolveTheme, startThemeSync, type ThemeDocument, type ThemeSyncDependencies } from '../theme'
 
 function fakeDocument() {
   const doc = {
@@ -20,6 +20,41 @@ describe('theme setting', () => {
     ['dark', false, 'dark'], ['dark', true, 'dark'],
   ] as const)('resolves %s with prefersDark=%s to %s', (setting, prefersDark, expected) => {
     expect(resolveTheme(setting, prefersDark)).toBe(expected)
+  })
+
+  it.each([
+    [JSON.stringify({ schemaVersion: 2, settings: { theme: 'light' } }), true, false, 'light'],
+    [JSON.stringify({ schemaVersion: 2, settings: { theme: 'dark' } }), false, false, 'dark'],
+    [JSON.stringify({ schemaVersion: 2, settings: { theme: 'system' } }), true, false, 'dark'],
+    [JSON.stringify({ schemaVersion: 2, settings: { theme: 'system' } }), false, false, 'light'],
+    [JSON.stringify({ schemaVersion: 1, settings: { theme: 'dark' } }), true, true, 'light'],
+    [JSON.stringify({ theme: 'dark' }), true, true, 'light'],
+    [JSON.stringify({ schemaVersion: 2, settings: { theme: 'invalid' } }), true, true, 'dark'],
+    [null, true, true, 'dark'],
+    [null, true, false, 'light'],
+  ] as const)('resolves initial theme from saved data and viewer context', (saved, prefersDark, viewer, expected) => {
+    expect(resolveInitialTheme(saved, prefersDark, viewer)).toBe(expected)
+  })
+
+  it('resolves every saved theme, preference and viewer combination', () => {
+    const savedThemes = [
+      ['dark', JSON.stringify({ schemaVersion: 2, settings: { theme: 'dark' } })],
+      ['light', JSON.stringify({ schemaVersion: 2, settings: { theme: 'light' } })],
+      ['system', JSON.stringify({ schemaVersion: 2, settings: { theme: 'system' } })],
+      ['invalid', JSON.stringify({ schemaVersion: 2, settings: { theme: 'invalid' } })],
+      ['null', null],
+    ] as const
+    for (const [theme, saved] of savedThemes) {
+      for (const prefersDark of [false, true]) {
+        for (const viewer of [false, true]) {
+          const expected = theme === 'dark' ? 'dark'
+            : theme === 'light' ? 'light'
+              : theme === 'system' || viewer ? (prefersDark ? 'dark' : 'light')
+                : 'light'
+          expect(resolveInitialTheme(saved, prefersDark, viewer)).toBe(expected)
+        }
+      }
+    }
   })
 
   it('applies the dataset theme and updates the theme-color meta when present', () => {
@@ -90,10 +125,14 @@ describe('dark theme color tokens', () => {
     const missing = [...tokenNames(root)].filter((name) => !darkTokens.has(name))
     expect(missing, `Missing dark definitions: ${missing.join(', ')}`).toEqual([])
 
-    const files: URL[] = []
-    for (const entry of readdirSync(componentsUrl, { withFileTypes: true })) {
-      if (!entry.isDirectory() && entry.name.endsWith('.tsx')) files.push(new URL(entry.name, componentsUrl))
-    }
+    const componentFiles = (directory: URL): URL[] => (readdirSync(directory, { withFileTypes: true }) as { name: string; isDirectory(): boolean }[]).flatMap((entry) => {
+      const path = new URL(entry.isDirectory() ? `${entry.name}/` : entry.name, directory)
+      return entry.isDirectory() ? componentFiles(path) : entry.name.endsWith('.tsx') ? [path] : []
+    })
+    const files: URL[] = (readdirSync(componentsUrl, { withFileTypes: true }) as { name: string; isDirectory(): boolean }[])
+      .filter((entry) => !entry.isDirectory() && entry.name.endsWith('.tsx'))
+      .map((entry) => new URL(entry.name, componentsUrl))
+    files.push(...componentFiles(new URL('charts/', componentsUrl)))
     const allowlist = new Set(['#F97316', '#7C3AED', '#22C55E'])
     const offenders: string[] = []
     for (const [file, source] of [[cssUrl, css] as const, ...files.map((file) => [file, readFileSync(file, 'utf8') as string] as const)]) {

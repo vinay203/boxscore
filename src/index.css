@@ -293,6 +293,21 @@ button:disabled { cursor: not-allowed !important; opacity: 0.35; }
 }
 
 .home-actions { width: 100%; }
+.theme-toggle {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--text-3);
+}
+.theme-toggle:hover { background: var(--soft); color: var(--ink); }
 .version { color: var(--text-disabled); font-size: 10px; text-align: center; margin-top: 16px; }
 
 /* ===== SETUP ===== */
@@ -834,3 +849,25 @@ select:focus { border-color: var(--ink) !important; }
   .run-button { flex-basis: 44px; width: 44px; height: 44px; font-size: 16px; }
   .page-transition { padding-left: 14px !important; padding-right: 14px !important; }
 }
+
+/* Match charts */
+.match-chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-grid { stroke: var(--line-strong); stroke-width: 1; }
+.chart-axis { stroke: var(--text-4); stroke-width: 1; }
+.chart-label, .chart-axis-title { fill: var(--text-3); font-size: 9px; }
+.chart-axis-title { font-size: 10px; }
+.chart-value { fill: var(--ink); font-size: 9px; font-weight: 600; }
+.chart-bar { fill: var(--ink); }
+.chart-empty-over { stroke: var(--text-4); stroke-width: 1.5; }
+.chart-wicket { fill: var(--card); stroke: var(--ink); stroke-width: 1.5; }
+.worm-line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.worm-line--first { stroke: var(--ink); }
+.worm-line--second { stroke: var(--text-3); stroke-dasharray: 5 4; }
+.worm-wicket { fill: var(--card); stroke-width: 1.5; }
+.worm-wicket--first { fill: var(--ink); stroke: var(--ink); }
+.worm-wicket--second { fill: var(--text-3); stroke: var(--text-3); }
+.chart-target { stroke: var(--text-3); stroke-width: 1; stroke-dasharray: 2 4; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--text-3); font-size: 11px; }
+.chart-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.chart-legend-line { display: inline-block; width: 18px; border-top: 2px solid var(--ink); }
+.chart-legend-line--second { border-top-color: var(--text-3); border-top-style: dashed; }

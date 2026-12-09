@@ -1,4 +1,4 @@
-import { deriveForInnings, getInningsSummary } from '../engine'
+import { deriveForInnings, getChartData, getInningsSummary } from '../engine'
 import { migrateLegacyInnings } from '../store/persistence'
 import type { PoolPlayer, Player, Innings, Match, CompletedMatchSummary } from '../types'
 import type { CapEntry, PlayerStats, StatsResult } from './types'
@@ -109,6 +109,15 @@ export function getMatchInnings(entry: CompletedMatchSummary): Innings[] | null 
       return { ...withEvents, events: [...(withEvents.events ?? [])] }
     })
     return innings.every((innings) => Array.isArray(innings.events)) ? innings : null
+  } catch {
+    return null
+  }
+}
+
+export function getChartEntryData(entry: CompletedMatchSummary) {
+  try {
+    const innings = getMatchInnings(entry)
+    return entry.match && innings ? getChartData(entry.match, innings) : null
   } catch {
     return null
   }

@@ -31,6 +31,7 @@ export function SettingsSheet({ open, onClose }: Props) {
         <div className="flex flex-wrap gap-2">
           {(['system', 'light', 'dark'] as const).map((theme) => <button key={theme} type="button" aria-pressed={settings.theme === theme} onClick={() => updateSettings({ theme })} className={`toss-btn ${settings.theme === theme ? 'selected' : ''}`}>{theme === 'system' ? 'System' : theme === 'light' ? 'Light' : 'Dark'}</button>)}
         </div>
+        <p className="text-xs text-gray-400 mt-2">System follows your phone's light or dark setting.</p>
       </div>
       <div>
         <p className="text-xs font-medium text-gray-500 mb-2">Scoring</p>

@@ -25,19 +25,27 @@ describe('settings storage and backup reminders', () => {
   })
 
   it('loads defaults, accepts plain objects and envelopes, merges missing keys, and ignores invalid values', () => {
+    expect(DEFAULT_APP_SETTINGS.theme).toBe('light')
     expect(loadSettings()).toEqual(DEFAULT_APP_SETTINGS)
     storage[SETTINGS_KEY] = JSON.stringify({ keepAwake: false })
     expect(loadSettings()).toEqual({ ...DEFAULT_APP_SETTINGS, keepAwake: false })
-    storage[SETTINGS_KEY] = JSON.stringify({ schemaVersion: 1, settings: { haptics: false, backupReminderDays: 7, theme: 'dark', keepAwake: 'no', lastBackupAt: 'bad' } })
-    expect(loadSettings()).toEqual({ ...DEFAULT_APP_SETTINGS, haptics: false, backupReminderDays: 7, theme: 'dark' })
+    storage[SETTINGS_KEY] = JSON.stringify({ schemaVersion: 1, settings: { haptics: false, backupReminderDays: 7, theme: 'system', keepAwake: 'no', lastBackupAt: 'bad' } })
+    const migrated = loadSettings()
+    expect(migrated).toEqual({ ...DEFAULT_APP_SETTINGS, haptics: false, backupReminderDays: 7, theme: 'light' })
+    expect(saveSettings(migrated)).toBe(true)
+    expect(JSON.parse(storage[SETTINGS_KEY]!)).toEqual({ schemaVersion: 2, settings: migrated })
+    storage[SETTINGS_KEY] = JSON.stringify({ schemaVersion: 2, settings: { theme: 'dark' } })
+    expect(loadSettings().theme).toBe('dark')
     for (const theme of ['system', 'light', 'dark'] as const) {
-      storage[SETTINGS_KEY] = JSON.stringify({ theme })
+      storage[SETTINGS_KEY] = JSON.stringify({ schemaVersion: 2, settings: { theme } })
       expect(loadSettings().theme).toBe(theme)
+      storage[SETTINGS_KEY] = JSON.stringify({ theme })
+      expect(loadSettings().theme).toBe('light')
     }
     storage[SETTINGS_KEY] = JSON.stringify({ theme: 'sepia' })
-    expect(loadSettings().theme).toBe('system')
+    expect(loadSettings().theme).toBe('light')
     expect(saveSettings({ ...DEFAULT_APP_SETTINGS, keepAwake: false })).toBe(true)
-    expect(JSON.parse(storage[SETTINGS_KEY]!)).toEqual({ schemaVersion: 1, settings: { ...DEFAULT_APP_SETTINGS, keepAwake: false } })
+    expect(JSON.parse(storage[SETTINGS_KEY]!)).toEqual({ schemaVersion: 2, settings: { ...DEFAULT_APP_SETTINGS, keepAwake: false } })
   })
 
   it('recovers corrupted text and returns false without throwing when saving fails', () => {

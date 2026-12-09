@@ -15,7 +15,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   keepAwake: true,
   haptics: true,
   backupReminderDays: 14,
-  theme: 'system',
+  theme: 'light',
 }
 
 let hapticsEnabled = DEFAULT_APP_SETTINGS.haptics
@@ -38,7 +38,7 @@ export function normalizeSettings(value: unknown): AppSettings {
     backupReminderDays: reminderDays === 0 || reminderDays === 7 || reminderDays === 14 || reminderDays === 30
       ? reminderDays
       : DEFAULT_APP_SETTINGS.backupReminderDays,
-    theme: source.theme === 'light' || source.theme === 'dark' || source.theme === 'system' ? source.theme : 'system',
+    theme: source.theme === 'light' || source.theme === 'dark' || source.theme === 'system' ? source.theme : 'light',
   }
   if (typeof source.lastBackupAt === 'string' && Number.isFinite(Date.parse(source.lastBackupAt))) settings.lastBackupAt = source.lastBackupAt
   if (typeof source.backupSnoozedUntil === 'string' && Number.isFinite(Date.parse(source.backupSnoozedUntil))) settings.backupSnoozedUntil = source.backupSnoozedUntil
@@ -61,19 +61,23 @@ export function loadSettings(): AppSettings {
     }
     const record = parsed as Record<string, unknown>
     if ('schemaVersion' in record) {
-      if (record.schemaVersion !== 1 || !record.settings || typeof record.settings !== 'object' || Array.isArray(record.settings)) {
+      if ((record.schemaVersion !== 1 && record.schemaVersion !== 2) || !record.settings || typeof record.settings !== 'object' || Array.isArray(record.settings)) {
         keepCorruptText(text)
         return { ...DEFAULT_APP_SETTINGS }
       }
-      return normalizeSettings(record.settings)
+      const settings = normalizeSettings(record.settings)
+      if (record.schemaVersion === 1) settings.theme = 'light'
+      return settings
     }
-    return normalizeSettings(record)
+    const settings = normalizeSettings(record)
+    settings.theme = 'light'
+    return settings
   } catch { return { ...DEFAULT_APP_SETTINGS } }
 }
 
 export function saveSettings(settings: AppSettings): boolean {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ schemaVersion: 1, settings: normalizeSettings(settings) }))
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ schemaVersion: 2, settings: normalizeSettings(settings) }))
     return true
   } catch { return false }
 }

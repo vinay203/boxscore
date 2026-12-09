@@ -69,4 +69,4 @@ overs, wicketsPerInnings, playersPerTeam, freeHitAfterNoBall, freeHitAfterWide (
 [x] 12c live link UI (share sheet + viewer page)
 [x] 13a settings, wake lock, vibration, backup reminder, PWA icons, faster loading
 [x] 13b dark mode
-[ ] 13c match charts (Manhattan, worm)
+[x] 13c match charts (Manhattan, worm)

@@ -8,19 +8,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#FAFAFA" />
     <script>
-      let initialTheme;
+      let initialTheme = 'light';
       try {
-        const saved = JSON.parse(localStorage.getItem('boxscore_settings') || '{}');
-        const settings = saved.settings || saved;
-        initialTheme = settings.theme === 'dark' || settings.theme === 'light'
-          ? settings.theme
-          : undefined;
-      } catch { /* Follow the system preference when saved settings cannot be read. */ }
-      if (initialTheme !== 'dark' && initialTheme !== 'light') {
-        try { initialTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' }
-        catch { initialTheme = 'light' }
+        const isViewer = location.hash.startsWith('#live=');
+        const savedJson = localStorage.getItem('boxscore_settings');
+        if (savedJson === null) {
+          if (isViewer) initialTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        } else {
+          const saved = JSON.parse(savedJson);
+          if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+            if (saved.schemaVersion === 1 || !('schemaVersion' in saved)) {
+              initialTheme = 'light';
+            } else if (saved.schemaVersion === 2 && saved.settings && typeof saved.settings === 'object') {
+              const setting = saved.settings.theme;
+              if (setting === 'light' || setting === 'dark') initialTheme = setting;
+              else if (setting === 'system') initialTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+              else if (isViewer) initialTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            } else if (isViewer) {
+              initialTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+          } else if (isViewer) {
+            initialTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
+        }
+      } catch {
+        try { initialTheme = location.hash.startsWith('#live=') && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
+        catch { initialTheme = 'light'; }
       }
       document.documentElement.dataset.theme = initialTheme;
+      document.querySelector('meta[name="theme-color"]').content = initialTheme === 'dark' ? '#0B0B0B' : '#FAFAFA';
     </script>
     <meta name="description" content="BoxScore - Your pocket cricket scorer" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />

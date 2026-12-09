@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ChevronRight, History, Users, BarChart3 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronRight, History, Users, BarChart3, Sun, Moon } from 'lucide-react'
 import { Button } from './ui/Button'
 import { BottomSheet } from './ui/BottomSheet'
 import { Card } from './ui/Card'
@@ -23,14 +23,29 @@ export function HomeScreen() {
     discardCurrentMatch,
     hasResumableMatch,
     settings,
+    updateSettings,
     exportHistoryBackup,
     markBackupDone,
     snoozeBackupReminder,
   } = useMatchStore()
   const [inProgressSheetOpen, setInProgressSheetOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [prefersDark, setPrefersDark] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   const lastMatch = matchHistory[0]
   const backupReminder = getBackupReminder(matchHistory, settings)
+  const activeTheme = settings.theme === 'system' ? (prefersDark ? 'dark' : 'light') : settings.theme
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (event: MediaQueryListEvent) => setPrefersDark(event.matches)
+    if (media.addEventListener) {
+      media.addEventListener('change', onChange)
+      return () => media.removeEventListener('change', onChange)
+    }
+    media.addListener(onChange)
+    return () => media.removeListener(onChange)
+  }, [])
 
   const exportBackup = () => {
     if (!downloadHistoryBackup(exportHistoryBackup())) {
@@ -69,6 +84,14 @@ export function HomeScreen() {
   return (
     <>
       <PageTransition className="home-screen justify-between">
+        <button
+          type="button"
+          className="theme-toggle"
+          aria-label={`Switch to ${activeTheme === 'dark' ? 'light' : 'dark'} mode`}
+          onClick={() => updateSettings({ theme: activeTheme === 'dark' ? 'light' : 'dark' })}
+        >
+          {activeTheme === 'dark' ? <Moon size={17} /> : <Sun size={17} />}
+        </button>
         <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
           <div className="brand-mark" aria-hidden="true">🏏</div>
           <h1 className="home-title mt-4">BoxScore</h1>

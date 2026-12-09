@@ -28,9 +28,10 @@ import {
   getPlayerById,
   getTeamById,
 } from '../utils/cricket'
-import { formatMatchDay, getMatchDay } from '../stats/stats'
+import { formatMatchDay, getChartEntryData, getMatchDay } from '../stats/stats'
 import { buildMatchShareText, buildShareCardLayout, shareCardToBlob } from '../share'
 import { ShareSheet } from './ShareSheet'
+import { MatchCharts } from './charts/MatchCharts'
 
 interface MatchHistoryDetailScreenProps {
   summary: CompletedMatchSummary
@@ -48,7 +49,7 @@ export function MatchHistoryDetailScreen({
   onDelete,
 }: MatchHistoryDetailScreenProps) {
   const [activeInningsTab, setActiveInningsTab] = useState<number>(0)
-  const [activeViewMode, setActiveViewMode] = useState<'scorecard' | 'timeline' | 'squads' | 'commentary'>('scorecard')
+  const [activeViewMode, setActiveViewMode] = useState<'scorecard' | 'timeline' | 'squads' | 'commentary' | 'charts'>('scorecard')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showReopenConfirm, setShowReopenConfirm] = useState(false)
   const [reopenError, setReopenError] = useState('')
@@ -287,8 +288,8 @@ export function MatchHistoryDetailScreen({
             </div>
           )}
 
-          {/* View Mode Tabs: Scorecard / Ball by Ball / Squads */}
-          <div className="flex gap-2 mb-3">
+          {/* View Mode Tabs: Scorecard / Ball by Ball / Squads / Commentary / Charts */}
+          <div className="flex flex-wrap gap-2 mb-3">
             <button
               type="button"
               onClick={() => setActiveViewMode('scorecard')}
@@ -323,6 +324,7 @@ export function MatchHistoryDetailScreen({
               Squads
             </button>
             <button type="button" onClick={() => setActiveViewMode('commentary')} className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all btn-press ${activeViewMode === 'commentary' ? 'bg-gray-900 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200'}`}>Commentary</button>
+            <button type="button" onClick={() => setActiveViewMode('charts')} className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold transition-all btn-press ${activeViewMode === 'charts' ? 'bg-gray-900 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200'}`}>Charts</button>
           </div>
 
           {/* VIEW: SCORECARD */}
@@ -361,6 +363,7 @@ export function MatchHistoryDetailScreen({
                   : <p key={row.eventId} className={`text-xs ${row.isWicket || row.isBoundary ? 'font-bold text-gray-900' : 'text-gray-600'}`}><span className="text-gray-400 mr-2">{row.label}</span>{row.text}</p>)}
             </div>
           </div>}
+          {activeViewMode === 'charts' && <MatchCharts data={getChartEntryData(summary)} />}
         </>
       )}
       <BottomSheet open={showReopenConfirm} onClose={() => setShowReopenConfirm(false)} title="Reopen match">

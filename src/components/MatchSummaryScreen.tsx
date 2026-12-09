@@ -14,10 +14,11 @@ import {
   isTiedMatch,
 } from '../engine'
 import { getTeamById } from '../utils/cricket'
-import { formatMatchDay, getMatchDay } from '../stats/stats'
+import { formatMatchDay, getChartEntryData, getMatchDay } from '../stats/stats'
 import { buildMatchShareText, buildShareCardLayout, shareCardToBlob } from '../share'
 import { ShareSheet } from './ShareSheet'
 import { LiveShareSheet } from './LiveShareSheet'
+import { MatchCharts } from './charts/MatchCharts'
 
 export function MatchSummaryScreen() {
   const { match, innings, resetToHome, matchHistory, reopenFinishedMatch, startSuperOver, liveShare } = useMatchStore()
@@ -26,6 +27,7 @@ export function MatchSummaryScreen() {
   const [reopenError, setReopenError] = useState('')
   const [shareOpen, setShareOpen] = useState(false)
   const [liveShareOpen, setLiveShareOpen] = useState(false)
+  const [chartsOpen, setChartsOpen] = useState(false)
 
   if (!match) return null
 
@@ -171,6 +173,7 @@ export function MatchSummaryScreen() {
           <Share2 size={16} /> Share Score
         </Button>
         {finishedEntry && <Button fullWidth variant="secondary" onClick={() => setShareOpen(true)}>Share</Button>}
+        {finishedEntry && <Button fullWidth variant="secondary" onClick={() => setChartsOpen(true)}>Charts</Button>}
         {liveShareMatches && <Button fullWidth variant="secondary" onClick={() => setLiveShareOpen(true)}>Live link</Button>}
         {finishedHistoryId && <Button fullWidth variant="secondary" onClick={() => { setReopenError(''); setReopenOpen(true) }}>Reopen match</Button>}
         {finishedEntry && isTiedMatch(finishedEntry) && <Button fullWidth variant="secondary" onClick={beginSuperOver}>Start Super Over</Button>}
@@ -184,6 +187,7 @@ export function MatchSummaryScreen() {
         </div>
       </BottomSheet>
       {finishedEntry && <ShareSheet open={shareOpen} onClose={() => setShareOpen(false)} title="Share match" text={shareText} getImage={getShareImage} filename={shareFilename} />}
+      {finishedEntry && <BottomSheet open={chartsOpen} onClose={() => setChartsOpen(false)} title="Match charts"><MatchCharts data={getChartEntryData(finishedEntry)} /></BottomSheet>}
       {liveShareMatches && <LiveShareSheet open={liveShareOpen} onClose={() => setLiveShareOpen(false)} />}
     </PageTransition>
   )
