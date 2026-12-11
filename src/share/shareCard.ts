@@ -73,14 +73,14 @@ export function buildShareCardLayout(entry: CompletedMatchSummary, pool: PoolPla
     }
     const contentHeight = y + 60
     rect(60, contentHeight - 48, 960, 1, '#dddddd')
-    addText(width / 2, contentHeight - 18, 'Scored with BoxScore', 14, 'normal', '#888888', 'center')
+    addText(width / 2, contentHeight - 18, 'Scored with Overbook', 14, 'normal', '#888888', 'center')
     items.unshift({ type: 'rect', x: 0, y: 0, w: width, h: contentHeight, fill: '#ffffff' })
     return { width, height: contentHeight, items }
   } catch {
     const height = 260
     rect(0, 0, width, height, '#ffffff'); rect(0, 0, width, 120, '#111111')
     addText(50, 70, trimName(entry?.title || `${entry?.team1Name ?? ''} vs ${entry?.team2Name ?? ''}`, 30), 30, 'bold', '#ffffff')
-    addText(width / 2, 200, 'Scored with BoxScore', 14, 'normal', '#888888', 'center')
+    addText(width / 2, 200, 'Scored with Overbook', 14, 'normal', '#888888', 'center')
     return { width, height, items }
   }
 }

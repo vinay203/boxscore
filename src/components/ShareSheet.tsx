@@ -13,7 +13,7 @@ interface Props {
   filename?: string
 }
 
-export function ShareSheet({ open, onClose, title, text, getImage, filename = 'boxscore.png' }: Props) {
+export function ShareSheet({ open, onClose, title, text, getImage, filename = 'overbook.png' }: Props) {
   const [busy, setBusy] = useState(false)
   const runImage = async (download: boolean) => {
     if (!getImage) return

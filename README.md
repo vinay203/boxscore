@@ -1,4 +1,4 @@
-# BoxScore
+# Overbook
 
 A mobile-first Box Cricket Scorer PWA built with React, Vite, and Tailwind CSS.
 

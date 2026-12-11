@@ -1,4 +1,4 @@
-# BoxScore spec
+# Overbook spec
 
 Goal: a mobile-first cricket scorer for a Saturday friends group (gully/box cricket). One phone, one scorer. Rules must be customizable.
 

@@ -48,7 +48,7 @@ describe('share helpers and actions', () => {
     const text = buildMatchShareText(entry, [])
     expect(text.split('\n')).toEqual(expect.arrayContaining([
       '🏏 Cup Final', 'Sat 5 Dec 2026 - Oval', 'Lions 1/0 (0.1 ov)', 'Tigers 2/0 (0.1 ov)',
-      'Player of the Match: Arun - 2 runs', 'Scored with BoxScore',
+      'Player of the Match: Arun - 2 runs', 'Scored with Overbook',
     ]))
     expect(text.split('\n').find((line) => line.startsWith('Lions batting:'))).toBe('Lions batting: Lee 1* (1), Kim 0* (0)')
     expect(buildDayShareText([entry], [], '2026-12-05')).toContain('1. Lions 1/0 v Tigers 2/0 - Tigers won by 2 wickets')

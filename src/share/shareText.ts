@@ -49,11 +49,11 @@ export function buildMatchShareText(entry: CompletedMatchSummary, pool: PoolPlay
         if (rows.length) lines.push(`${team.name} bowling: ${rows.join(', ')}`)
       })
     }
-    lines.push('Scored with BoxScore')
+    lines.push('Scored with Overbook')
     return lines.join('\n')
   } catch {
     return entry?.team1Name && entry.team2Name
-      ? [`🏏 ${entry.title || `${entry.team1Name} vs ${entry.team2Name}`}${entry.isSuperOver ? ' (Super Over)' : ''}`, entry.resultText, 'Scored with BoxScore'].filter(Boolean).join('\n')
+      ? [`🏏 ${entry.title || `${entry.team1Name} vs ${entry.team2Name}`}${entry.isSuperOver ? ' (Super Over)' : ''}`, entry.resultText, 'Scored with Overbook'].filter(Boolean).join('\n')
       : ''
   }
 }
@@ -76,7 +76,7 @@ export function buildDayShareText(history: CompletedMatchSummary[], pool: PoolPl
     const stats = buildStats(history, pool, { day })
     if (stats.orange) lines.push(`Orange Cap: ${stats.orange.name} ${stats.orange.value} ${stats.orange.value === 1 ? 'run' : 'runs'}`)
     if (stats.purple) lines.push(`Purple Cap: ${stats.purple.name} ${stats.purple.value} ${stats.purple.value === 1 ? 'wicket' : 'wickets'}`)
-    lines.push('Scored with BoxScore')
+    lines.push('Scored with Overbook')
     return lines.join('\n')
   } catch { return '' }
 }

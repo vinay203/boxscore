@@ -58,7 +58,7 @@ export function MatchHistoryDetailScreen({
   const matchInProgress = useMatchStore((state) => state.hasResumableMatch())
   const playerPool = useMatchStore((state) => state.playerPool)
   const safeFilenamePart = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'
-  const shareFilename = `boxscore-${safeFilenamePart(summary.team1Name)}-v-${safeFilenamePart(summary.team2Name)}-${getMatchDay(summary)}.png`
+  const shareFilename = `overbook-${safeFilenamePart(summary.team1Name)}-v-${safeFilenamePart(summary.team2Name)}-${getMatchDay(summary)}.png`
 
   const match = summary.match
   const rawInnings = summary.innings

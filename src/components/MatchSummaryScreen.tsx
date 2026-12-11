@@ -52,7 +52,7 @@ export function MatchSummaryScreen() {
   const finishedEntry = finishedHistoryId ? matchHistory.find((entry) => entry.id === finishedHistoryId) : undefined
   const shareText = finishedEntry ? buildMatchShareText(finishedEntry, useMatchStore.getState().playerPool) : ''
   const safe = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'team'
-  const shareFilename = `boxscore-${safe(match.team1.name)}-v-${safe(match.team2.name)}-${getMatchDay(finishedEntry ?? { date: match.details?.playedAt ?? new Date().toISOString() } as never)}.png`
+  const shareFilename = `overbook-${safe(match.team1.name)}-v-${safe(match.team2.name)}-${getMatchDay(finishedEntry ?? { date: match.details?.playedAt ?? new Date().toISOString() } as never)}.png`
   const getShareImage = async () => {
     if (!finishedEntry) throw new Error('Match history entry is not available')
     return shareCardToBlob(buildShareCardLayout(finishedEntry, useMatchStore.getState().playerPool))
@@ -79,7 +79,7 @@ export function MatchSummaryScreen() {
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'BoxScore', text })
+        await navigator.share({ title: 'Overbook', text })
       } catch {
         /* cancelled */
       }

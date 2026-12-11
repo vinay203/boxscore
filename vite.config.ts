@@ -22,8 +22,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png', 'pwa-64x64.png', 'pwa-192x192.png', 'pwa-512x512.png', 'maskable-icon-512x512.png'],
       workbox: { navigateFallbackDenylist: [/^\/api\//] },
       manifest: {
-        name: 'BoxScore - Box Cricket Scorer',
-        short_name: 'BoxScore',
+        name: 'Overbook - Cricket Scorer',
+        short_name: 'Overbook',
         description: 'Your pocket cricket scorer',
         theme_color: '#FAFAFA',
         background_color: '#FAFAFA',

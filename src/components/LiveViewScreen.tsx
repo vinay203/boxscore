@@ -17,8 +17,8 @@ function dotClass(label: string): string {
   return 'runs'
 }
 
-function OpenBoxScore() {
-  return <a href="/" onClick={(event) => { event.preventDefault(); window.location.hash = '' }} className="text-xs font-medium text-gray-500 underline underline-offset-2">Open BoxScore</a>
+function OpenOverbook() {
+  return <a href="/" onClick={(event) => { event.preventDefault(); window.location.hash = '' }} className="text-xs font-medium text-gray-500 underline underline-offset-2">Open Overbook</a>
 }
 
 export function LiveViewScreen({ id }: Props) {
@@ -59,8 +59,8 @@ export function LiveViewScreen({ id }: Props) {
     return () => window.clearInterval(timer)
   }, [])
 
-  if (notFound) return <div className="app-shell"><PageTransition className="justify-center gap-4"><Card><p className="text-sm text-gray-700">This live link was not found or has expired.</p><OpenBoxScore /></Card></PageTransition></div>
-  if (!snapshot) return <div className="app-shell"><PageTransition className="justify-center gap-4"><Card><p className="text-sm text-gray-600">Loading live score...</p>{failed && <p className="mt-2 text-xs font-medium text-gray-600">Connection lost - retrying...</p>}<div className="mt-3"><OpenBoxScore /></div></Card></PageTransition></div>
+  if (notFound) return <div className="app-shell"><PageTransition className="justify-center gap-4"><Card><p className="text-sm text-gray-700">This live link was not found or has expired.</p><OpenOverbook /></Card></PageTransition></div>
+  if (!snapshot) return <div className="app-shell"><PageTransition className="justify-center gap-4"><Card><p className="text-sm text-gray-600">Loading live score...</p>{failed && <p className="mt-2 text-xs font-medium text-gray-600">Connection lost - retrying...</p>}<div className="mt-3"><OpenOverbook /></div></Card></PageTransition></div>
 
   const model = getViewerModel(snapshot)
   const live = model.statusLabel === 'LIVE'
@@ -104,7 +104,7 @@ export function LiveViewScreen({ id }: Props) {
     </Card>
     <footer className="flex items-center justify-between px-1 pb-2 text-xs text-gray-400">
       <span>Updated {describeUpdated(updatedAt, now)}</span>
-      <OpenBoxScore />
+      <OpenOverbook />
     </footer>
   </PageTransition></div>
 }

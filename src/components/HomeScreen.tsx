@@ -93,8 +93,13 @@ export function HomeScreen() {
           {activeTheme === 'dark' ? <Moon size={17} /> : <Sun size={17} />}
         </button>
         <div className="flex-1 flex flex-col items-center justify-center text-center gap-3">
-          <div className="brand-mark" aria-hidden="true">🏏</div>
-          <h1 className="home-title mt-4">BoxScore</h1>
+          <div className="brand-mark" aria-hidden="true">
+            <svg width="52" height="52" viewBox="0 0 56 56" fill="none">
+              <path d="M18 19h20M20 20v24M28 20v24M36 20v24M16 47h24" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" />
+              <circle cx="42" cy="14" r="3" fill="currentColor" />
+            </svg>
+          </div>
+          <h1 className="home-title mt-4">Overbook</h1>
           <p style={{ color: 'var(--text-subtle)', fontSize: '15px' }}>Score smarter, play harder</p>
         </div>
 
@@ -145,7 +150,7 @@ export function HomeScreen() {
               </Card>
             </button>
           )}
-          <p className="version">BoxScore v1.0</p>
+          <p className="version">Overbook v1.0</p>
           <button type="button" onClick={() => setSettingsOpen(true)} className="text-xs text-gray-400 hover:text-gray-700 btn-press">Settings</button>
         </div>
       </PageTransition>

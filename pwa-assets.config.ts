@@ -6,7 +6,7 @@ export default defineConfig({
     maskable: {
       ...preset.maskable,
       padding: 0.3,
-      resizeOptions: { ...preset.maskable.resizeOptions, background: '#22C55E' },
+      resizeOptions: { ...preset.maskable.resizeOptions, background: '#111111' },
     },
   },
   images: ['public/favicon.svg'],
